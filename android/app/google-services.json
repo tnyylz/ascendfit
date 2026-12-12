@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "755497730767",
+    "project_id": "ascendfit-99ad9",
+    "storage_bucket": "ascendfit-99ad9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:755497730767:android:f8f7d75fac35e5a50e2dba",
+        "android_client_info": {
+          "package_name": "com.tunayyildiz.ascendfit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBLj9K8UoDbP4PeYApgALNU5o3CLK4a3zs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
