@@ -25,16 +25,16 @@ class NutritionConstants {
   static const int kcalPerGramFat = 9;
 
   static double goalFactor(Goal goal) => switch (goal) {
-        Goal.gainMuscle => 1 + gainSurplus,
-        Goal.loseFat => 1 - lossDeficit,
-        Goal.maintain => 1.0,
-      };
+    Goal.gainMuscle => 1 + gainSurplus,
+    Goal.loseFat => 1 - lossDeficit,
+    Goal.maintain => 1.0,
+  };
 
   static double proteinPerKg(Goal goal) => switch (goal) {
-        Goal.gainMuscle => proteinGain,
-        Goal.loseFat => proteinLoss,
-        Goal.maintain => proteinMaintain,
-      };
+    Goal.gainMuscle => proteinGain,
+    Goal.loseFat => proteinLoss,
+    Goal.maintain => proteinMaintain,
+  };
 
   static double fatGramsPerKg(Goal goal) =>
       goal == Goal.loseFat ? fatPerKgLoss : fatPerKg;

@@ -10,8 +10,12 @@ import 'package:material_ui/material_ui.dart';
 ///   label          -> labelLarge     (14/20, SemiBold)
 ///   caption-medium -> labelMedium    (13/18, Medium)
 TextTheme buildTextTheme(Color color) {
-  TextStyle s(double size, FontWeight weight, double lineHeight,
-      [double letterSpacing = 0]) {
+  TextStyle s(
+    double size,
+    FontWeight weight,
+    double lineHeight, [
+    double letterSpacing = 0,
+  ]) {
     return TextStyle(
       fontSize: size,
       fontWeight: weight,

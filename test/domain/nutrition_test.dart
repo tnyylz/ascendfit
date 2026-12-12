@@ -8,13 +8,13 @@ import 'package:ascendfit/domain/nutrition/tdee_calculator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 UserProfile emre({Goal goal = Goal.gainMuscle}) => UserProfile(
-      sex: Sex.male,
-      age: 27,
-      heightCm: 178,
-      weightKg: 76,
-      activityLevel: ActivityLevel.moderate,
-      goal: goal,
-    );
+  sex: Sex.male,
+  age: 27,
+  heightCm: 178,
+  weightKg: 76,
+  activityLevel: ActivityLevel.moderate,
+  goal: goal,
+);
 
 void main() {
   group('BMR', () {

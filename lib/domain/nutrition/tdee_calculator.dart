@@ -1,4 +1,4 @@
-import '../user_profile.dart';
+import '../models/user_profile.dart';
 import 'bmr_calculator.dart';
 
 /// Günlük toplam enerji harcaması (kcal/gün).

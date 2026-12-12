@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import '../nutrition_target.dart';
-import '../user_profile.dart';
+import '../models/nutrition_target.dart';
+import '../models/user_profile.dart';
 import 'bmr_calculator.dart';
 import 'nutrition_constants.dart';
 import 'safety_limits.dart';
@@ -25,18 +25,20 @@ NutritionTarget calculateNutritionTarget(UserProfile p) {
   final kcalInt = kcal.round();
 
   // 2) Protein
-  final proteinG =
-      (p.weightKg * NutritionConstants.proteinPerKg(p.goal)).round();
+  final proteinG = (p.weightKg * NutritionConstants.proteinPerKg(p.goal))
+      .round();
 
   // 3) Yağ: kilo bazlı değer ile kalorinin en az %20'si arasından büyüğü
   final fatByWeight = p.weightKg * NutritionConstants.fatGramsPerKg(p.goal);
-  final fatByShare = kcalInt *
+  final fatByShare =
+      kcalInt *
       NutritionConstants.minFatKcalShare /
       NutritionConstants.kcalPerGramFat;
   final fatG = math.max(fatByWeight, fatByShare).round();
 
   // 4) Karbonhidrat: kalan kalori
-  final remainingKcal = kcalInt -
+  final remainingKcal =
+      kcalInt -
       proteinG * NutritionConstants.kcalPerGramProtein -
       fatG * NutritionConstants.kcalPerGramFat;
   var carbsG = (remainingKcal / NutritionConstants.kcalPerGramCarbs).round();

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/theme/theme_mode_provider.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -21,9 +22,9 @@ class HomeScreen extends ConsumerWidget {
               Text(
                 'Faz 0 hazır',
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  color: scheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 24),
               SegmentedButton<ThemeMode>(
@@ -33,9 +34,8 @@ class HomeScreen extends ConsumerWidget {
                   ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
                 ],
                 selected: {mode},
-                onSelectionChanged: (s) => ref
-                    .read(themeModeProvider.notifier)
-                    .setMode(s.first),
+                onSelectionChanged: (s) =>
+                    ref.read(themeModeProvider.notifier).setMode(s.first),
               ),
             ],
           ),
