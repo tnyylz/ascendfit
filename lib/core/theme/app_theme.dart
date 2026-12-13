@@ -48,7 +48,8 @@ ThemeData buildTheme(Brightness brightness) {
   final buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(AppRadius.button),
   );
-  const buttonText = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
+  // Design token "label": 14 / 600
+  const buttonText = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
   const buttonSize = Size(0, AppSpacing.buttonHeight);
 
   return ThemeData(

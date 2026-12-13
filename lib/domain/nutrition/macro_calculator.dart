@@ -37,8 +37,7 @@ NutritionTarget calculateNutritionTarget(UserProfile p) {
   final fatG = math.max(fatByWeight, fatByShare).round();
 
   // 4) Karbonhidrat: kalan kalori
-  final remainingKcal =
-      kcalInt -
+  final remainingKcal = kcalInt -
       proteinG * NutritionConstants.kcalPerGramProtein -
       fatG * NutritionConstants.kcalPerGramFat;
   var carbsG = (remainingKcal / NutritionConstants.kcalPerGramCarbs).round();
