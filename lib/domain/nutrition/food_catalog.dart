@@ -1,0 +1,51 @@
+import '../models/food_models.dart';
+
+/// Built-in starter catalog. All values are per 100 g and APPROXIMATE:
+/// they must be reviewed by a dietitian before release.
+/// Constructor order: id, name, kcal, protein, carbs, fat, servingLabel, servingGrams.
+class FoodCatalog {
+  static const List<FoodItem> all = [
+    FoodItem('oats', 'Yulaf ezmesi', 389, 16.9, 66, 6.9, '1 kase', 40),
+    FoodItem('milk', 'Süt (tam yağlı)', 61, 3.2, 4.8, 3.3, '1 bardak', 200),
+    FoodItem('yogurt', 'Yoğurt', 61, 3.5, 4.7, 3.3, '1 kase', 150),
+    FoodItem('ayran', 'Ayran', 38, 1.8, 2.8, 1.9, '1 bardak', 250),
+    FoodItem('feta_cheese', 'Beyaz peynir', 264, 15, 3, 21, '1 dilim', 30),
+    FoodItem('boiled_egg', 'Yumurta (haşlanmış)', 155, 12.6, 1.1, 10.6, '1 adet', 50),
+    FoodItem('menemen', 'Menemen', 130, 6.5, 4, 9.5, '1 porsiyon', 200),
+    FoodItem('olives', 'Zeytin', 145, 1, 4, 15, '5 adet', 20),
+    FoodItem('white_bread', 'Beyaz ekmek', 265, 9, 49, 3.2, '1 dilim', 30),
+    FoodItem('wholewheat_bread', 'Tam buğday ekmeği', 247, 13, 41, 3.4, '1 dilim', 30),
+    FoodItem('simit', 'Simit', 310, 10, 56, 5, '1 adet', 120),
+    FoodItem('rice_pilaf', 'Pirinç pilavı', 160, 3, 30, 3, '1 porsiyon', 150),
+    FoodItem('bulgur_pilaf', 'Bulgur pilavı', 110, 3.3, 20, 2, '1 porsiyon', 150),
+    FoodItem('pasta', 'Makarna (haşlanmış)', 158, 5.8, 31, 0.9, '1 porsiyon', 200),
+    FoodItem('lentil_soup', 'Mercimek çorbası', 60, 3.5, 8, 1.5, '1 kase', 250),
+    FoodItem('chicken_breast', 'Tavuk göğsü (ızgara)', 165, 31, 0, 3.6, '1 porsiyon', 150),
+    FoodItem('chicken_thigh', 'Tavuk but (derisiz)', 190, 26, 0, 9, '1 adet', 120),
+    FoodItem('grilled_meatballs', 'Izgara köfte', 250, 20, 5, 17, '4 adet', 120),
+    FoodItem('lean_red_meat', 'Kırmızı et (ızgara, yağsız)', 200, 27, 0, 10, '1 porsiyon', 150),
+    FoodItem('kebab', 'Adana / Urfa kebap', 250, 17, 2, 19, '1 porsiyon', 150),
+    FoodItem('tuna', 'Ton balığı (konserve, suda)', 116, 26, 0, 1, '1 kutu', 120),
+    FoodItem('salmon', 'Somon (ızgara)', 208, 22, 0, 13, '1 fileto', 150),
+    FoodItem('chickpeas', 'Nohut (haşlanmış)', 164, 8.9, 27, 2.6, '1 kase', 150),
+    FoodItem('kidney_beans', 'Kuru fasulye (yemek)', 110, 6, 14, 3, '1 porsiyon', 250),
+    FoodItem('lentils', 'Mercimek (haşlanmış)', 116, 9, 20, 0.4, '1 kase', 150),
+    FoodItem('tomato', 'Domates', 18, 0.9, 3.9, 0.2, '1 adet', 120),
+    FoodItem('cucumber', 'Salatalık', 15, 0.7, 3.6, 0.1, '1 adet', 100),
+    FoodItem('shepherd_salad', 'Çoban salatası', 45, 1, 5, 2.5, '1 porsiyon', 200),
+    FoodItem('banana', 'Muz', 89, 1.1, 23, 0.3, '1 adet', 120),
+    FoodItem('apple', 'Elma', 52, 0.3, 14, 0.2, '1 adet', 180),
+    FoodItem('orange', 'Portakal', 47, 0.9, 12, 0.1, '1 adet', 180),
+    FoodItem('almonds', 'Badem', 579, 21, 22, 50, '1 avuç', 30),
+    FoodItem('walnuts', 'Ceviz', 654, 15, 14, 65, '3 adet', 20),
+    FoodItem('peanut_butter', 'Fıstık ezmesi', 588, 25, 20, 50, '1 yemek kaşığı', 16),
+    FoodItem('honey', 'Bal', 304, 0.3, 82, 0, '1 yemek kaşığı', 20),
+    FoodItem('boiled_potato', 'Patates (haşlanmış)', 87, 1.9, 20, 0.1, '1 adet', 150),
+    FoodItem('french_fries', 'Patates kızartması', 312, 3.4, 41, 15, '1 porsiyon', 150),
+    FoodItem('whey_protein', 'Whey protein tozu', 400, 80, 8, 6, '1 ölçek', 30),
+    FoodItem('olive_oil', 'Zeytinyağı', 884, 0, 0, 100, '1 yemek kaşığı', 14),
+    FoodItem('butter', 'Tereyağı', 717, 0.9, 0.1, 81, '1 tatlı kaşığı', 10),
+    FoodItem('stuffed_vine_leaves', 'Yaprak sarma (zeytinyağlı)', 170, 3, 22, 8, '5 adet', 100),
+    FoodItem('baklava', 'Baklava', 430, 6, 50, 24, '1 dilim', 60),
+  ];
+}

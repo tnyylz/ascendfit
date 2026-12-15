@@ -17,9 +17,8 @@ class StartupGate extends ConsumerWidget {
     final setup = ref.watch(setupProvider);
 
     return setup.when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (error, stackTrace) => Scaffold(
         body: Center(
           child: Padding(

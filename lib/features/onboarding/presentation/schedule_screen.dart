@@ -36,9 +36,8 @@ class ScheduleScreen extends ConsumerWidget {
       title: AppStrings.scheduleTitle,
       subtitle: AppStrings.scheduleSubtitle,
       ctaLabel: AppStrings.next,
-      onCta: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const SummaryScreen()),
-      ),
+      onCta: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const SummaryScreen())),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -130,7 +129,11 @@ class ScheduleScreen extends ConsumerWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child, this.isLast = false});
+  const _Section({
+    required this.title,
+    required this.child,
+    this.isLast = false,
+  });
 
   final String title;
   final Widget child;

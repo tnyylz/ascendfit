@@ -1,8 +1,10 @@
 import 'package:ascendfit/domain/models/enums.dart';
+import 'package:ascendfit/domain/models/food_models.dart';
 import 'package:ascendfit/domain/models/training_enums.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import 'tables/food_tables.dart';
 import 'tables/profile_tables.dart';
 import 'tables/training_tables.dart';
 
@@ -18,12 +20,12 @@ part 'app_database.g.dart';
     ProgramExercises,
     WorkoutSessions,
     WorkoutSets,
+    FoodLogEntries,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   /// Pass an executor in tests (in-memory). The app uses the default.
-  AppDatabase([QueryExecutor? executor])
-      : super(executor ?? _openDefault());
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openDefault());
 
   static QueryExecutor _openDefault() {
     return driftDatabase(
@@ -36,16 +38,22 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// 1: first version. 2: food log table added.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        beforeOpen: (details) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createTable(foodLogEntries);
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
 
   /// Deletes every row (children first, because of foreign keys).
   /// Used by the developer reset button.

@@ -1,19 +1,17 @@
-﻿import 'package:ascendfit/core/theme/app_spacing.dart';
+import 'package:ascendfit/features/progress/application/progress_providers.dart';
+import 'package:ascendfit/domain/nutrition/safety_limits.dart';
+import 'package:ascendfit/domain/models/body_measurement.dart';
+import 'package:ascendfit/data/providers.dart';
+import 'package:ascendfit/core/l10n/app_strings.dart';
+import 'package:ascendfit/core/utils/number_format.dart';
+import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
-import 'package:ascendfit/core/widgets/app_bottom_nav.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ProgressScreen extends ConsumerStatefulWidget {
-  const ProgressScreen({
-    super.key,
-    this.currentTabIndex = 3,
-    this.onTabSelected,
-  });
-
-  final int currentTabIndex;
-  final ValueChanged<int>? onTabSelected;
+  const ProgressScreen({super.key});
 
   @override
   ConsumerState<ProgressScreen> createState() => _ProgressScreenState();
@@ -21,14 +19,10 @@ class ProgressScreen extends ConsumerStatefulWidget {
 
 class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   int _selectedCategory = 0; // 0: Kilo, 1: Ölçüler, 2: Güç
-  final List<double> _weightSeries = [74.2, 74.5, 74.8, 75.0, 75.3, 75.5, 75.8, 76.0];
 
-  String _formatTr(double value) =>
-      value.toStringAsFixed(1).replaceAll('.', ',');
-
-  void _openAddMeasurementSheet() {
+  void _openAddMeasurementSheet(double lastWeight) {
     final controller = TextEditingController(
-      text: _weightSeries.last.toStringAsFixed(1),
+      text: lastWeight.toStringAsFixed(1),
     );
     showModalBottomSheet<void>(
       context: context,
@@ -50,23 +44,36 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: controller,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Güncel kilo (kg)'),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Güncel kilo (kg)',
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               SizedBox(
                 height: AppSpacing.buttonHeight,
                 child: FilledButton(
-                  onPressed: () {
+                  onPressed: () async {
                     final parsed = double.tryParse(
                       controller.text.trim().replaceAll(',', '.'),
                     );
-                    if (parsed != null && parsed > 20 && parsed < 300) {
-                      setState(() {
-                        _weightSeries.add(parsed);
-                      });
-                    }
                     Navigator.of(sheetContext).pop();
+                    if (parsed != null &&
+                        parsed >= SafetyLimits.minWeightKg &&
+                        parsed <= SafetyLimits.maxWeightKg) {
+                      await ref
+                          .read(measurementRepositoryProvider)
+                          .add(
+                            BodyMeasurement(
+                              measuredAt: DateTime.now(),
+                              weightKg: parsed,
+                            ),
+                          );
+                      if (!mounted) return;
+                      ref.invalidate(measurementsProvider);
+                    }
                   },
                   child: const Text('Kaydet'),
                 ),
@@ -83,11 +90,23 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final colors = context.colors;
     final text = context.textStyles;
     final profile = ref.watch(setupProvider).value?.profile;
+    final measurements =
+        ref.watch(measurementsProvider).value ?? const <BodyMeasurement>[];
+    final List<double> weightSeries = measurements.isNotEmpty
+        ? [for (final m in measurements) m.weightKg]
+        : [if (profile != null) profile.weightKg];
+    final int spanDays = measurements.length >= 2
+        ? measurements.last.measuredAt
+              .difference(measurements.first.measuredAt)
+              .inDays
+        : 0;
 
-    final double currentWeight =
-        _weightSeries.isNotEmpty ? _weightSeries.last : (profile?.weightKg ?? 76.0);
-    final double firstWeight =
-        _weightSeries.isNotEmpty ? _weightSeries.first : currentWeight;
+    final double currentWeight = weightSeries.isNotEmpty
+        ? weightSeries.last
+        : (profile?.weightKg ?? 76.0);
+    final double firstWeight = weightSeries.isNotEmpty
+        ? weightSeries.first
+        : currentWeight;
     final double delta = currentWeight - firstWeight;
     final String deltaPrefix = delta >= 0 ? '+' : '';
 
@@ -111,7 +130,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   children: [
                     Text('İlerleme', style: text.titleLarge),
                     Text(
-                      'Son ${_weightSeries.length} hafta',
+                      AppStrings.measurementCount(weightSeries.length),
                       style: text.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -133,7 +152,8 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                       return Expanded(
                         child: InkWell(
                           borderRadius: BorderRadius.circular(AppRadius.input),
-                          onTap: () => setState(() => _selectedCategory = index),
+                          onTap: () =>
+                              setState(() => _selectedCategory = index),
                           child: Container(
                             constraints: const BoxConstraints(
                               minHeight: AppSpacing.touch,
@@ -143,8 +163,9 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                               color: selected
                                   ? colors.primaryContainer
                                   : Colors.transparent,
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.input),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.input,
+                              ),
                               border: selected
                                   ? Border.all(color: colors.primary)
                                   : null,
@@ -193,7 +214,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
                                   Text(
-                                    _formatTr(currentWeight),
+                                    formatOneDecimal(currentWeight),
                                     style: text.headlineMedium,
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
@@ -214,10 +235,12 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: colors.primaryContainer,
-                              borderRadius: BorderRadius.circular(AppRadius.full),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.full,
+                              ),
                             ),
                             child: Text(
-                              '$deltaPrefix${_formatTr(delta)} kg / ${_weightSeries.length} hf',
+                              '$deltaPrefix${formatOneDecimal(delta)} kg',
                               style: text.labelSmall?.copyWith(
                                 color: colors.primary,
                                 fontWeight: FontWeight.w500,
@@ -232,10 +255,11 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                         height: 140,
                         child: CustomPaint(
                           painter: _WeightSeriesPainter(
-                            values: _weightSeries,
+                            values: weightSeries,
                             lineColor: colors.primary,
                             fillColor: colors.primaryContainer,
                             gridColor: colors.outlineVariant,
+                            dotColor: colors.surface,
                           ),
                         ),
                       ),
@@ -244,19 +268,19 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'H1 (${_formatTr(firstWeight)})',
+                            '${AppStrings.firstLabel} (${formatOneDecimal(firstWeight)})',
                             style: text.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
                           ),
                           Text(
-                            'H${(_weightSeries.length / 2).ceil().clamp(1, _weightSeries.length)}',
+                            spanDays > 0 ? AppStrings.daysSpan(spanDays) : '',
                             style: text.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
                           ),
                           Text(
-                            'H${_weightSeries.length} (${_formatTr(currentWeight)})',
+                            '${AppStrings.lastLabel} (${formatOneDecimal(currentWeight)})',
                             style: text.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
@@ -368,7 +392,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   width: double.infinity,
                   height: AppSpacing.buttonHeight,
                   child: FilledButton.icon(
-                    onPressed: _openAddMeasurementSheet,
+                    onPressed: () => _openAddMeasurementSheet(currentWeight),
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Ölçü ekle'),
                   ),
@@ -377,10 +401,6 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             ),
           ),
         ),
-      ),
-      bottomNavigationBar: AppBottomNav(
-        selectedIndex: widget.currentTabIndex,
-        onSelect: widget.onTabSelected ?? (_) {},
       ),
     );
   }
@@ -422,12 +442,14 @@ class _WeightSeriesPainter extends CustomPainter {
     required this.lineColor,
     required this.fillColor,
     required this.gridColor,
+    required this.dotColor,
   });
 
   final List<double> values;
   final Color lineColor;
   final Color fillColor;
   final Color gridColor;
+  final Color dotColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -498,7 +520,7 @@ class _WeightSeriesPainter extends CustomPainter {
         points[i],
         isLast ? 5 : 3.5,
         Paint()
-          ..color = isLast ? lineColor : Colors.white
+          ..color = isLast ? lineColor : dotColor
           ..style = PaintingStyle.fill,
       );
       if (!isLast) {

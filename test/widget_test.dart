@@ -1,3 +1,6 @@
+import 'package:ascendfit/domain/repositories/measurement_repository.dart';
+import 'package:ascendfit/domain/models/body_measurement.dart';
+import 'package:ascendfit/core/widgets/app_bottom_nav.dart';
 import 'package:ascendfit/app.dart';
 import 'package:ascendfit/core/l10n/app_strings.dart';
 import 'package:ascendfit/data/providers.dart';
@@ -33,6 +36,16 @@ class FakeNutritionRepository implements NutritionRepository {
   Future<void> saveTarget(NutritionTarget target) async => saved = target;
 }
 
+class FakeMeasurementRepository implements MeasurementRepository {
+  final List<BodyMeasurement> saved = [];
+
+  @override
+  Future<List<BodyMeasurement>> getAll() async => List.of(saved);
+
+  @override
+  Future<void> add(BodyMeasurement measurement) async => saved.add(measurement);
+}
+
 class FakeProgramRepository implements ProgramRepository {
   WorkoutProgram? saved;
 
@@ -46,8 +59,9 @@ class FakeProgramRepository implements ProgramRepository {
 }
 
 void main() {
-  testWidgets('a new user goes through onboarding and lands on home',
-      (tester) async {
+  testWidgets('a new user goes through onboarding and lands on home', (
+    tester,
+  ) async {
     // A 393 x 884 phone at 3x pixel density, like the design.
     tester.view.physicalSize = const Size(1179, 2652);
     tester.view.devicePixelRatio = 3;
@@ -57,6 +71,7 @@ void main() {
     final profiles = FakeProfileRepository();
     final nutrition = FakeNutritionRepository();
     final programs = FakeProgramRepository();
+    final measurements = FakeMeasurementRepository();
 
     await tester.pumpWidget(
       ProviderScope(
@@ -64,6 +79,7 @@ void main() {
           profileRepositoryProvider.overrideWithValue(profiles),
           nutritionRepositoryProvider.overrideWithValue(nutrition),
           programRepositoryProvider.overrideWithValue(programs),
+          measurementRepositoryProvider.overrideWithValue(measurements),
         ],
         child: const App(),
       ),
@@ -107,7 +123,7 @@ void main() {
     expect(programs.saved!.days.length, 4);
 
     // The gate switched to the home screen
-    expect(find.text(AppStrings.homeSavedPlan), findsOneWidget);
+    expect(find.byType(AppBottomNav), findsOneWidget);
     expect(find.text(AppStrings.welcomeTitle), findsNothing);
   });
 
@@ -121,15 +137,17 @@ void main() {
     final profiles = FakeProfileRepository();
     final nutrition = FakeNutritionRepository();
     final programs = FakeProgramRepository();
+    final measurements = FakeMeasurementRepository();
 
     Widget app() => ProviderScope(
-          overrides: [
-            profileRepositoryProvider.overrideWithValue(profiles),
-            nutritionRepositoryProvider.overrideWithValue(nutrition),
-            programRepositoryProvider.overrideWithValue(programs),
-          ],
-          child: const App(),
-        );
+      overrides: [
+        profileRepositoryProvider.overrideWithValue(profiles),
+        nutritionRepositoryProvider.overrideWithValue(nutrition),
+        programRepositoryProvider.overrideWithValue(programs),
+        measurementRepositoryProvider.overrideWithValue(measurements),
+      ],
+      child: const App(),
+    );
 
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
@@ -150,7 +168,7 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.homeSavedPlan), findsOneWidget);
+    expect(find.byType(AppBottomNav), findsOneWidget);
     expect(find.text(AppStrings.welcomeTitle), findsNothing);
   });
 }

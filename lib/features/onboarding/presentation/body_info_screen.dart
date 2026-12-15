@@ -64,9 +64,8 @@ class _BodyInfoScreenState extends ConsumerState<BodyInfoScreen> {
       subtitle: AppStrings.bodySubtitle,
       ctaLabel: AppStrings.next,
       ctaEnabled: state.bodyInfoValid,
-      onCta: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const GoalScreen()),
-      ),
+      onCta: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const GoalScreen())),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

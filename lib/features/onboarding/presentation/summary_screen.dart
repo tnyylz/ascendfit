@@ -33,9 +33,8 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppStrings.saveFailed)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(AppStrings.saveFailed)));
     }
   }
 
@@ -79,7 +78,10 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           const SizedBox(height: AppSpacing.md),
           WeeklyProgramCard(
             program: plan.program,
-            meta: AppStrings.programMeta(state.daysPerWeek, state.sessionMinutes),
+            meta: AppStrings.programMeta(
+              state.daysPerWeek,
+              state.sessionMinutes,
+            ),
           ),
           for (final message in warnings) ...[
             const SizedBox(height: AppSpacing.md),

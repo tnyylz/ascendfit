@@ -20,19 +20,19 @@ class PhysiqueScreen extends ConsumerWidget {
     final controller = ref.read(onboardingControllerProvider.notifier);
 
     Widget card(String id) => _PhysiqueCard(
-          id: id,
-          selected: state.physiqueId == id,
-          onTap: () => controller.setPhysique(id),
-        );
+      id: id,
+      selected: state.physiqueId == id,
+      onTap: () => controller.setPhysique(id),
+    );
 
     return OnboardingScaffold(
       step: 3,
       title: AppStrings.physiqueTitle,
       subtitle: AppStrings.physiqueSubtitle,
       ctaLabel: AppStrings.next,
-      onCta: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const ScheduleScreen()),
-      ),
+      onCta: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const ScheduleScreen())),
       child: Column(
         children: [
           // Two cards per row, both as tall as the taller one.
@@ -85,7 +85,9 @@ class _PhysiqueCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: selected ? scheme.surface : background,
               borderRadius: BorderRadius.circular(AppRadius.input),
-              border: selected ? Border.all(color: scheme.outlineVariant) : null,
+              border: selected
+                  ? Border.all(color: scheme.outlineVariant)
+                  : null,
             ),
             child: Stack(
               children: [

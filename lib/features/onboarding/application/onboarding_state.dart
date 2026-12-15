@@ -47,28 +47,28 @@ class OnboardingState {
   /// The design does not ask about daily activity, so it is derived from how
   /// many days the user trains.
   ActivityLevel get activityLevel => switch (daysPerWeek) {
-        <= 3 => ActivityLevel.light,
-        <= 5 => ActivityLevel.moderate,
-        _ => ActivityLevel.active,
-      };
+    <= 3 => ActivityLevel.light,
+    <= 5 => ActivityLevel.moderate,
+    _ => ActivityLevel.active,
+  };
 
   UserProfile get profile => UserProfile(
-        sex: sex,
-        age: age,
-        heightCm: heightCm,
-        weightKg: weightKg,
-        bodyFatPct: bodyFatPct,
-        activityLevel: activityLevel,
-        goal: goal,
-      );
+    sex: sex,
+    age: age,
+    heightCm: heightCm,
+    weightKg: weightKg,
+    bodyFatPct: bodyFatPct,
+    activityLevel: activityLevel,
+    goal: goal,
+  );
 
   TrainingPreferences get training => TrainingPreferences(
-        experience: experience,
-        daysPerWeek: daysPerWeek,
-        maxSessionMinutes: sessionMinutes,
-        equipment: equipment,
-        physiqueId: physiqueId,
-      );
+    experience: experience,
+    daysPerWeek: daysPerWeek,
+    maxSessionMinutes: sessionMinutes,
+    equipment: equipment,
+    physiqueId: physiqueId,
+  );
 
   UserSetup get setup => UserSetup(profile: profile, training: training);
 

@@ -25,8 +25,7 @@ class SilhouettePainter extends CustomPainter {
         'M8 17 C13 14, 31 14, 36 17 L32 32 C30 34, 14 34, 12 32 Z',
     SilhouetteKind.lean:
         'M14 17 C17 15.5, 27 15.5, 30 17 L28 31 C27 33, 17 33, 16 31 Z',
-    SilhouetteKind.hourglass:
-        'M12 17 C16 15, 28 15, 32 17 L26 24 L31 32 C29 34, 15 34, 13 32 L18 24 Z',
+    SilhouetteKind.hourglass: 'M12 17 C16 15, 28 15, 32 17 L26 24 L31 32 C29 34, 15 34, 13 32 L18 24 Z',
     SilhouetteKind.general: 'M14 17 L30 17 L29 32 L15 32 Z',
   };
 

@@ -1,27 +1,18 @@
-﻿import 'package:ascendfit/core/theme/app_spacing.dart';
+import 'package:ascendfit/core/l10n/app_strings.dart';
+import 'package:ascendfit/core/l10n/meal_labels.dart';
+import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
-import 'package:ascendfit/core/widgets/app_bottom_nav.dart';
+import 'package:ascendfit/core/utils/number_format.dart';
+import 'package:ascendfit/data/providers.dart';
+import 'package:ascendfit/domain/models/food_models.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
+import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
+import 'package:ascendfit/features/nutrition/presentation/food_picker_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _MealEntry {
-  const _MealEntry(this.name, this.portion, this.kcal);
-
-  final String name;
-  final String portion;
-  final int kcal;
-}
-
 class NutritionScreen extends ConsumerStatefulWidget {
-  const NutritionScreen({
-    super.key,
-    this.currentTabIndex = 2,
-    this.onTabSelected,
-  });
-
-  final int currentTabIndex;
-  final ValueChanged<int>? onTabSelected;
+  const NutritionScreen({super.key});
 
   @override
   ConsumerState<NutritionScreen> createState() => _NutritionScreenState();
@@ -30,91 +21,30 @@ class NutritionScreen extends ConsumerStatefulWidget {
 class _NutritionScreenState extends ConsumerState<NutritionScreen> {
   int _dayOffset = 0;
 
-  final Map<String, List<_MealEntry>> _meals = {
-    'Kahvaltı': [
-      const _MealEntry('Yulaf ezmesi', '60 g', 230),
-      const _MealEntry('Muz', '1 adet', 105),
-      const _MealEntry('Yumurta', '2 adet', 150),
-    ],
-    'Öğle': [
-      const _MealEntry('Tavuk göğsü', '150 g', 248),
-      const _MealEntry('Pirinç pilavı', '1 porsiyon', 210),
-    ],
-    'Akşam': [
-      const _MealEntry('Yoğurt', '200 g', 130),
-      const _MealEntry('Ayran', '250 ml', 217),
-    ],
-    'Ara öğün': [],
-  };
-
-  String get _dayLabel {
-    if (_dayOffset == 0) return 'Bugün';
-    if (_dayOffset < 0) return '${_dayOffset.abs()} gün önce';
-    return '$_dayOffset gün sonra';
+  DateTime get _day {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day + _dayOffset);
   }
 
-  void _openAddMealSheet(String mealName) {
-    final nameController = TextEditingController();
-    final portionController = TextEditingController(text: '1 porsiyon');
-    final kcalController = TextEditingController(text: '250');
+  String get _dayLabel {
+    if (_dayOffset == 0) return AppStrings.dayToday;
+    if (_dayOffset == -1) return AppStrings.dayYesterday;
+    if (_dayOffset == 1) return AppStrings.dayTomorrow;
+    return AppStrings.dayOffset(_dayOffset);
+  }
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.screen,
-            AppSpacing.sm,
-            AppSpacing.screen,
-            MediaQuery.of(sheetContext).viewInsets.bottom + AppSpacing.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('$mealName — Öğün Ekle', style: context.textStyles.titleMedium),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Besin adı'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: portionController,
-                decoration: const InputDecoration(labelText: 'Miktar / porsiyon'),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: kcalController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Kalori (kcal)'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SizedBox(
-                height: AppSpacing.buttonHeight,
-                child: FilledButton(
-                  onPressed: () {
-                    final name = nameController.text.trim();
-                    final kcal = int.tryParse(kcalController.text.trim()) ?? 0;
-                    if (name.isEmpty || kcal <= 0) return;
-                    setState(() {
-                      _meals[mealName] = [
-                        ...(_meals[mealName] ?? const []),
-                        _MealEntry(name, portionController.text.trim(), kcal),
-                      ];
-                    });
-                    Navigator.of(sheetContext).pop();
-                  },
-                  child: const Text('Kaydet'),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+  Future<void> _addFood(MealType meal) async {
+    final entry = await showFoodPickerSheet(context, meal: meal, day: _day);
+    if (entry == null || !mounted) return;
+    await ref.read(foodLogRepositoryProvider).add(entry);
+    ref.invalidate(foodLogProvider);
+  }
+
+  Future<void> _deleteEntry(FoodLogEntry entry) async {
+    final id = entry.id;
+    if (id == null) return;
+    await ref.read(foodLogRepositoryProvider).delete(id);
+    ref.invalidate(foodLogProvider);
   }
 
   @override
@@ -122,13 +52,13 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     final colors = context.colors;
     final text = context.textStyles;
     final target = ref.watch(latestTargetProvider).value;
+    final entries =
+        ref.watch(foodLogProvider(_day)).value ?? const <FoodLogEntry>[];
+    final totals = MacroTotals.of(entries);
 
     final int goalKcal = target?.kcal ?? 2800;
-    final int totalMealsKcal = _meals.values
-        .expand((list) => list)
-        .fold<int>(0, (sum, item) => sum + item.kcal);
-    final int remainingKcal = (goalKcal - totalMealsKcal).clamp(0, goalKcal);
-
+    final int eatenKcal = totals.kcal.round();
+    final int remainingKcal = (goalKcal - eatenKcal).clamp(0, goalKcal);
     final int proteinGoal = target?.proteinG ?? 170;
     final int carbsGoal = target?.carbsG ?? 350;
     final int fatGoal = target?.fatG ?? 80;
@@ -151,11 +81,11 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Beslenme', style: text.titleLarge),
+                    Text(AppStrings.nutritionTitle, style: text.titleLarge),
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.xs),
                       decoration: BoxDecoration(
-                        color: colors.surfaceContainerLowest,
+                        color: colors.surface,
                         borderRadius: BorderRadius.circular(AppRadius.full),
                         border: Border.all(color: colors.outlineVariant),
                       ),
@@ -165,7 +95,10 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             onPressed: () => setState(() => _dayOffset--),
-                            icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                            icon: const Icon(
+                              Icons.chevron_left_rounded,
+                              size: 20,
+                            ),
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(
@@ -176,7 +109,10 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             onPressed: () => setState(() => _dayOffset++),
-                            icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                            icon: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                            ),
                           ),
                         ],
                       ),
@@ -187,7 +123,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                 Container(
                   padding: const EdgeInsets.all(AppSpacing.screen),
                   decoration: BoxDecoration(
-                    color: colors.surfaceContainerLowest,
+                    color: colors.surface,
                     borderRadius: BorderRadius.circular(AppRadius.card),
                     border: Border.all(color: colors.outlineVariant),
                   ),
@@ -195,14 +131,13 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Kalan kalori',
+                                AppStrings.remainingKcal,
                                 style: text.bodySmall?.copyWith(
                                   color: colors.onSurfaceVariant,
                                 ),
@@ -213,14 +148,14 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
                                   Text(
-                                    '$remainingKcal',
+                                    formatThousands(remainingKcal),
                                     style: text.headlineMedium?.copyWith(
                                       color: colors.primary,
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
                                   Text(
-                                    'kcal',
+                                    AppStrings.kcal,
                                     style: text.bodyMedium?.copyWith(
                                       color: colors.onSurfaceVariant,
                                     ),
@@ -230,7 +165,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                             ],
                           ),
                           Text(
-                            '$totalMealsKcal / $goalKcal kcal',
+                            '${formatThousands(eatenKcal)} / ${formatThousands(goalKcal)} ${AppStrings.kcal}',
                             style: text.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
@@ -242,8 +177,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                         children: [
                           Expanded(
                             child: _MiniMacroProgress(
-                              label: 'Protein',
-                              current: (proteinGoal * 0.58).round(),
+                              label: AppStrings.protein,
+                              current: totals.proteinG.round(),
                               goal: proteinGoal,
                               color: colors.primary,
                             ),
@@ -251,8 +186,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: _MiniMacroProgress(
-                              label: 'Karb.',
-                              current: (carbsGoal * 0.59).round(),
+                              label: AppStrings.carbsShort,
+                              current: totals.carbsG.round(),
                               goal: carbsGoal,
                               color: colors.secondary,
                             ),
@@ -260,10 +195,10 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: _MiniMacroProgress(
-                              label: 'Yağ',
-                              current: (fatGoal * 0.60).round(),
+                              label: AppStrings.fat,
+                              current: totals.fatG.round(),
                               goal: fatGoal,
-                              color: colors.tertiary,
+                              color: colors.error,
                             ),
                           ),
                         ],
@@ -272,103 +207,123 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                ..._meals.entries.map((entry) {
-                  final items = entry.value;
-                  final sectionKcal =
-                      items.fold<int>(0, (sum, e) => sum + e.kcal);
-
-                  return Padding(
+                for (final meal in MealType.values)
+                  Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: Container(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(AppRadius.card),
-                        border: Border.all(color: colors.outlineVariant),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(entry.key, style: text.titleMedium),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Text(
-                                    '$sectionKcal kcal',
-                                    style: text.bodySmall?.copyWith(
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              TextButton.icon(
-                                onPressed: () => _openAddMealSheet(entry.key),
-                                icon: const Icon(Icons.add_rounded, size: 18),
-                                label: const Text('Ekle'),
-                              ),
-                            ],
-                          ),
-                          if (items.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.xs,
-                              ),
-                              child: Text(
-                                'Henüz öğün eklenmedi.',
-                                style: text.bodySmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            )
-                          else
-                            ...items.map(
-                              (item) => Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: AppSpacing.sm,
-                                ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(item.name, style: text.bodyLarge),
-                                        Text(
-                                          item.portion,
-                                          style: text.bodySmall?.copyWith(
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    Text(
-                                      '${item.kcal} kcal',
-                                      style: text.labelMedium?.copyWith(
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                    child: _MealSection(
+                      meal: meal,
+                      entries: [
+                        for (final e in entries)
+                          if (e.meal == meal) e,
+                      ],
+                      onAdd: () => _addFood(meal),
+                      onDelete: _deleteEntry,
                     ),
-                  );
-                }),
+                  ),
               ],
             ),
           ),
         ),
       ),
-      bottomNavigationBar: AppBottomNav(
-        selectedIndex: widget.currentTabIndex,
-        onSelect: widget.onTabSelected ?? (_) {},
+    );
+  }
+}
+
+class _MealSection extends StatelessWidget {
+  const _MealSection({
+    required this.meal,
+    required this.entries,
+    required this.onAdd,
+    required this.onDelete,
+  });
+
+  final MealType meal;
+  final List<FoodLogEntry> entries;
+  final VoidCallback onAdd;
+  final ValueChanged<FoodLogEntry> onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = context.textStyles;
+    final sectionKcal = entries
+        .fold<double>(0, (sum, e) => sum + e.kcal)
+        .round();
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Text(mealLabel(meal), style: text.titleMedium),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    '$sectionKcal ${AppStrings.kcal}',
+                    style: text.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              TextButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text(AppStrings.addAction),
+              ),
+            ],
+          ),
+          if (entries.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Text(
+                AppStrings.emptyMeal,
+                style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+              ),
+            )
+          else
+            for (final e in entries)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(e.name, style: text.bodyMedium),
+                          Text(
+                            '${formatDecimal((e.grams * 10).round() / 10)} ${AppStrings.gram}',
+                            style: text.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${e.kcal.round()} ${AppStrings.kcal}',
+                      style: text.labelMedium,
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: AppStrings.deleteAction,
+                      onPressed: () => onDelete(e),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                  ],
+                ),
+              ),
+        ],
       ),
     );
   }
@@ -416,13 +371,13 @@ class _MiniMacroProgress extends StatelessWidget {
           child: LinearProgressIndicator(
             value: value,
             minHeight: AppSpacing.sm,
-            backgroundColor: colors.surfaceContainerLow,
+            backgroundColor: colors.outlineVariant,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          '$current / $goal g',
+          '$current / $goal ${AppStrings.gram}',
           style: text.labelSmall?.copyWith(fontWeight: FontWeight.w500),
         ),
       ],

@@ -33,9 +33,15 @@ void main() {
     final c = container.read(onboardingControllerProvider.notifier);
 
     c.setAge(5);
-    expect(container.read(onboardingControllerProvider).age, SafetyLimits.minAge);
+    expect(
+      container.read(onboardingControllerProvider).age,
+      SafetyLimits.minAge,
+    );
     c.setAge(200);
-    expect(container.read(onboardingControllerProvider).age, SafetyLimits.maxAge);
+    expect(
+      container.read(onboardingControllerProvider).age,
+      SafetyLimits.maxAge,
+    );
 
     c.setHeight(10);
     expect(
@@ -77,10 +83,9 @@ void main() {
     final c = container.read(onboardingControllerProvider.notifier);
 
     c.setPlace(TrainingPlace.home);
-    expect(
-      container.read(onboardingControllerProvider).equipment,
-      {Equipment.dumbbell},
-    );
+    expect(container.read(onboardingControllerProvider).equipment, {
+      Equipment.dumbbell,
+    });
     c.setPlace(TrainingPlace.gym);
     expect(
       container.read(onboardingControllerProvider).equipment,

@@ -40,7 +40,9 @@ class ChoicePill extends StatelessWidget {
             child: Center(
               child: Text(
                 label,
-                style: context.textStyles.labelMedium?.copyWith(color: textColor).tabular,
+                style: context.textStyles.labelMedium
+                    ?.copyWith(color: textColor)
+                    .tabular,
               ),
             ),
           ),
@@ -93,7 +95,9 @@ class FilterPill extends StatelessWidget {
                   ],
                   Text(
                     label,
-                    style: context.textStyles.labelMedium?.copyWith(color: color),
+                    style: context.textStyles.labelMedium?.copyWith(
+                      color: color,
+                    ),
                   ),
                 ],
               ),

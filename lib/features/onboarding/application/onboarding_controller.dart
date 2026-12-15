@@ -1,3 +1,5 @@
+import 'package:ascendfit/domain/models/body_measurement.dart';
+
 import 'dart:math' as math;
 
 import 'package:ascendfit/data/providers.dart';
@@ -9,7 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'onboarding_plan.dart';
 import 'onboarding_state.dart';
 
-int _clampInt(int value, int min, int max) => math.max(min, math.min(max, value));
+int _clampInt(int value, int min, int max) =>
+    math.max(min, math.min(max, value));
 
 double _clampDouble(double value, double min, double max) =>
     math.max(min, math.min(max, value));
@@ -21,24 +24,24 @@ class OnboardingController extends Notifier<OnboardingState> {
   void setSex(Sex value) => state = state.copyWith(sex: value);
 
   void setAge(int value) => state = state.copyWith(
-        age: _clampInt(value, SafetyLimits.minAge, SafetyLimits.maxAge),
-      );
+    age: _clampInt(value, SafetyLimits.minAge, SafetyLimits.maxAge),
+  );
 
   void setHeight(double value) => state = state.copyWith(
-        heightCm: _clampDouble(
-          value.roundToDouble(),
-          SafetyLimits.minHeightCm,
-          SafetyLimits.maxHeightCm,
-        ),
-      );
+    heightCm: _clampDouble(
+      value.roundToDouble(),
+      SafetyLimits.minHeightCm,
+      SafetyLimits.maxHeightCm,
+    ),
+  );
 
   void setWeight(double value) => state = state.copyWith(
-        weightKg: _clampDouble(
-          (value * 10).round() / 10,
-          SafetyLimits.minWeightKg,
-          SafetyLimits.maxWeightKg,
-        ),
-      );
+    weightKg: _clampDouble(
+      (value * 10).round() / 10,
+      SafetyLimits.minWeightKg,
+      SafetyLimits.maxWeightKg,
+    ),
+  );
 
   void setBodyFat(double? value) {
     state = value == null
@@ -83,13 +86,22 @@ class OnboardingController extends Notifier<OnboardingState> {
     await ref
         .read(programRepositoryProvider)
         .saveActiveProgram(plan.program, name: state.physiqueId);
+    await ref
+        .read(measurementRepositoryProvider)
+        .add(
+          BodyMeasurement(
+            measuredAt: DateTime.now(),
+            weightKg: plan.setup.profile.weightKg,
+            bodyFatPct: plan.setup.profile.bodyFatPct,
+          ),
+        );
   }
 }
 
 final onboardingControllerProvider =
     NotifierProvider<OnboardingController, OnboardingState>(
-  OnboardingController.new,
-);
+      OnboardingController.new,
+    );
 
 /// The plan for the current answers, or null when the input is not allowed.
 final onboardingPlanProvider = Provider.autoDispose<OnboardingPlan?>((ref) {

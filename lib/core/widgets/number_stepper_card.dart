@@ -47,7 +47,9 @@ class NumberStepperCard extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Row(

@@ -11,10 +11,10 @@ const List<String> physiqueOrder = [
 ];
 
 SilhouetteKind silhouetteFor(String physiqueId) => switch (physiqueId) {
-      'athletic' => SilhouetteKind.athletic,
-      'classic_physique' => SilhouetteKind.classic,
-      'strong_muscular' => SilhouetteKind.strong,
-      'lean_toned' => SilhouetteKind.lean,
-      'hourglass' => SilhouetteKind.hourglass,
-      _ => SilhouetteKind.general,
-    };
+  'athletic' => SilhouetteKind.athletic,
+  'classic_physique' => SilhouetteKind.classic,
+  'strong_muscular' => SilhouetteKind.strong,
+  'lean_toned' => SilhouetteKind.lean,
+  'hourglass' => SilhouetteKind.hourglass,
+  _ => SilhouetteKind.general,
+};

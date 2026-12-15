@@ -4,7 +4,11 @@ import '../theme/app_spacing.dart';
 
 /// Full width filled button (52 px high, defined by the theme).
 class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({super.key, required this.label, required this.onPressed});
+  const PrimaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
 
   final String label;
 

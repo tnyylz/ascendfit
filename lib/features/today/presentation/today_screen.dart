@@ -1,43 +1,30 @@
-﻿import 'dart:math' as math;
+import 'package:ascendfit/features/progress/application/progress_providers.dart';
+import 'package:ascendfit/core/utils/number_format.dart';
+
+import 'dart:math' as math;
 
 import 'package:ascendfit/core/l10n/labels.dart';
 import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
-import 'package:ascendfit/core/widgets/app_bottom_nav.dart';
 import 'package:ascendfit/domain/models/workout_program.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ascendfit/domain/models/food_models.dart';
+import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({
     super.key,
-    this.currentTabIndex = 0,
-    this.onTabSelected,
     this.onStartWorkout,
     this.onAddMealTap,
     this.onLogWeightTap,
   });
 
-  final int currentTabIndex;
-  final ValueChanged<int>? onTabSelected;
   final VoidCallback? onStartWorkout;
   final VoidCallback? onAddMealTap;
   final VoidCallback? onLogWeightTap;
-
-  String _formatExerciseTitle(String exerciseId) {
-    final parts = exerciseId.split('_').where((e) => e.isNotEmpty).toList();
-    if (parts.isEmpty) return exerciseId;
-    return parts
-        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
-        .join(' ');
-  }
-
-  String _formatWeight(double value) {
-    if (value == value.roundToDouble()) return value.toInt().toString();
-    return value.toStringAsFixed(1).replaceAll('.', ',');
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,7 +35,11 @@ class TodayScreen extends ConsumerWidget {
     final program = ref.watch(activeProgramProvider).value;
 
     final int targetKcal = target?.kcal ?? 2800;
-    final int consumedKcal = target != null ? (targetKcal * 0.59).round() : 1640;
+    final todayEntries =
+        ref.watch(foodLogProvider(dateOnly(DateTime.now()))).value ??
+        const <FoodLogEntry>[];
+    final MacroTotals totals = MacroTotals.of(todayEntries);
+    final int consumedKcal = totals.kcal.round();
     final int remainingKcal = (targetKcal - consumedKcal).clamp(0, targetKcal);
     final double ratio = targetKcal > 0
         ? (consumedKcal / targetKcal).clamp(0.0, 1.0)
@@ -59,20 +50,26 @@ class TodayScreen extends ConsumerWidget {
     final int carbsGoal = target?.carbsG ?? 350;
     final int fatGoal = target?.fatG ?? 80;
 
-    final int proteinNow = (proteinGoal * 0.58).round();
-    final int carbsNow = (carbsGoal * 0.59).round();
-    final int fatNow = (fatGoal * 0.60).round();
+    final int proteinNow = totals.proteinG.round();
+    final int carbsNow = totals.carbsG.round();
+    final int fatNow = totals.fatG.round();
 
-    final ProgramDay? todayDay =
-        (program != null && program.days.isNotEmpty) ? program.days.first : null;
+    final ProgramDay? todayDay = (program != null && program.days.isNotEmpty)
+        ? program.days.first
+        : null;
     final String dayTitle = (program != null && todayDay != null)
         ? programDayLabel(program, todayDay)
         : 'Üst Vücut A';
     final List<ProgramExercise> exercises = todayDay?.exercises ?? const [];
 
-    final String lastWeightText = setup?.profile != null
-        ? 'Son: ${_formatWeight(setup!.profile.weightKg)} kg'
-        : 'Son: 76,0 kg';
+    final measurements = ref.watch(measurementsProvider).value;
+    final double? latestWeight =
+        (measurements != null && measurements.isNotEmpty)
+        ? measurements.last.weightKg
+        : setup?.profile.weightKg;
+    final String lastWeightText = latestWeight != null
+        ? 'Son: ${formatDecimal(latestWeight)} kg'
+        : '—';
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -203,7 +200,10 @@ class TodayScreen extends ConsumerWidget {
                                   ),
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
-                                Text('$consumedKcal', style: text.headlineMedium),
+                                Text(
+                                  '$consumedKcal',
+                                  style: text.headlineMedium,
+                                ),
                                 Text(
                                   '/ $targetKcal kcal hedef',
                                   style: text.bodySmall?.copyWith(
@@ -274,7 +274,9 @@ class TodayScreen extends ConsumerWidget {
                             ),
                             decoration: BoxDecoration(
                               color: colors.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(AppRadius.full),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.full,
+                              ),
                               border: Border.all(color: colors.outlineVariant),
                             ),
                             child: Text(
@@ -297,7 +299,7 @@ class TodayScreen extends ConsumerWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  _formatExerciseTitle(ex.exerciseId),
+                                  exerciseDisplayName(ex.exerciseId),
                                   style: text.bodyLarge,
                                 ),
                                 Text(
@@ -313,7 +315,10 @@ class TodayScreen extends ConsumerWidget {
                         })
                       else ...[
                         const _SampleExerciseRow('Bench Press', '4×8'),
-                        const _SampleExerciseRow('Incline Dumbbell Press', '3×10'),
+                        const _SampleExerciseRow(
+                          'Incline Dumbbell Press',
+                          '3×10',
+                        ),
                         const _SampleExerciseRow('Barbell Row', '4×8'),
                         const _SampleExerciseRow('Lateral Raise', '3×15'),
                         const _SampleExerciseRow('Triceps Pushdown', '3×12'),
@@ -323,8 +328,7 @@ class TodayScreen extends ConsumerWidget {
                         width: double.infinity,
                         height: AppSpacing.buttonHeight,
                         child: FilledButton.icon(
-                          onPressed: onStartWorkout ??
-                              () => onTabSelected?.call(1),
+                          onPressed: onStartWorkout,
                           icon: const Icon(Icons.play_arrow_rounded),
                           label: const Text('Antrenmanı başlat'),
                         ),
@@ -340,7 +344,7 @@ class TodayScreen extends ConsumerWidget {
                         icon: Icons.restaurant_rounded,
                         title: 'Yemek ekle',
                         subtitle: 'Öğün kaydet',
-                        onTap: onAddMealTap ?? () => onTabSelected?.call(2),
+                        onTap: onAddMealTap ?? () {},
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -349,7 +353,7 @@ class TodayScreen extends ConsumerWidget {
                         icon: Icons.monitor_weight_outlined,
                         title: 'Kilo gir',
                         subtitle: lastWeightText,
-                        onTap: onLogWeightTap ?? () => onTabSelected?.call(3),
+                        onTap: onLogWeightTap ?? () {},
                       ),
                     ),
                   ],
@@ -358,10 +362,6 @@ class TodayScreen extends ConsumerWidget {
             ),
           ),
         ),
-      ),
-      bottomNavigationBar: AppBottomNav(
-        selectedIndex: currentTabIndex,
-        onSelect: onTabSelected ?? (_) {},
       ),
     );
   }
@@ -433,7 +433,9 @@ class _MacroBarRow extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 Text(
                   label,
-                  style: text.labelMedium?.copyWith(fontWeight: FontWeight.w500),
+                  style: text.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),

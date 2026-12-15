@@ -48,9 +48,7 @@ class WelcomeIllustrationPainter extends CustomPainter {
     canvas.drawCircle(center, 56, _stroke(gridColor, 1.5));
 
     canvas.drawPath(
-      parseSvgPath(
-        'M36 168 C78 164, 102 128, 134 108 C164 89, 186 64, 224 44',
-      ),
+      parseSvgPath('M36 168 C78 164, 102 128, 134 108 C164 89, 186 64, 224 44'),
       _stroke(curveColor, 2.5),
     );
 

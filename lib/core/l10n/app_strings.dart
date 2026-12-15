@@ -30,7 +30,8 @@ class AppStrings {
 
   // Body info
   static const bodyTitle = 'Seni tanıyalım';
-  static const bodySubtitle = 'Kalori ve makro hedeflerini sana özel hesaplayalım.';
+  static const bodySubtitle =
+      'Kalori ve makro hedeflerini sana özel hesaplayalım.';
   static const male = 'Erkek';
   static const female = 'Kadın';
   static const age = 'Yaş';
@@ -71,16 +72,19 @@ class AppStrings {
       'Programındaki hacim ve bölge dağılımını şekillendirir.';
   static const Map<String, PhysiqueText> physique = {
     'athletic': PhysiqueText('Atletik', 'Dengeli, çevik', 'Çeviklik'),
-    'classic_physique':
-        PhysiqueText('Klasik Fizik', 'Geniş omuz, ince bel', 'Orantı'),
-    'strong_muscular':
-        PhysiqueText('Güçlü ve Kaslı', 'Hacim ve güç', 'Hacim'),
-    'lean_toned':
-        PhysiqueText('Fit ve Sıkı', 'Düşük yağ, tonlu', 'Definisyon'),
-    'hourglass':
-        PhysiqueText('Kum Saati', 'Omuz-kalça dengesi', 'Denge'),
-    'general_fitness':
-        PhysiqueText('Genel Form', 'Sağlıklı ve enerjik', 'Enerji'),
+    'classic_physique': PhysiqueText(
+      'Klasik Fizik',
+      'Geniş omuz, ince bel',
+      'Orantı',
+    ),
+    'strong_muscular': PhysiqueText('Güçlü ve Kaslı', 'Hacim ve güç', 'Hacim'),
+    'lean_toned': PhysiqueText('Fit ve Sıkı', 'Düşük yağ, tonlu', 'Definisyon'),
+    'hourglass': PhysiqueText('Kum Saati', 'Omuz-kalça dengesi', 'Denge'),
+    'general_fitness': PhysiqueText(
+      'Genel Form',
+      'Sağlıklı ve enerjik',
+      'Enerji',
+    ),
   };
 
   // Schedule
@@ -139,7 +143,15 @@ class AppStrings {
       'Seçtiğin süre bazı günler için kısa kalıyor. Süreyi artırmayı düşün.';
 
   // Program labels
-  static const weekdaysShort = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  static const weekdaysShort = [
+    'Pzt',
+    'Sal',
+    'Çar',
+    'Per',
+    'Cum',
+    'Cmt',
+    'Paz',
+  ];
   static const focusFullBody = 'Tüm Vücut';
   static const focusUpper = 'Üst Vücut';
   static const focusLower = 'Alt Vücut';
@@ -154,4 +166,102 @@ class AppStrings {
   static const themeDark = 'Koyu';
   static const themeSystem = 'Sistem';
   static const resetDebug = 'Kurulumu sıfırla (geliştirici)';
+
+  // Navigation
+  static const navToday = 'Bugün';
+  static const navWorkout = 'Antrenman';
+  static const navNutrition = 'Beslenme';
+  static const navProgress = 'İlerleme';
+  static const navProfile = 'Profil';
+
+  // Progress
+  static String measurementCount(int n) => '$n ölçüm';
+  static String daysSpan(int n) => '$n gün';
+  static const firstLabel = 'İlk';
+  static const lastLabel = 'Son';
+
+  // Nutrition
+  static const nutritionTitle = 'Beslenme';
+  static const dayToday = 'Bugün';
+  static const dayYesterday = 'Dün';
+  static const dayTomorrow = 'Yarın';
+  static String dayOffset(int d) => d < 0 ? '${-d} gün önce' : '$d gün sonra';
+  static const remainingKcal = 'Kalan kalori';
+  static const carbsShort = 'Karb.';
+  static const mealBreakfast = 'Kahvaltı';
+  static const mealLunch = 'Öğle';
+  static const mealDinner = 'Akşam';
+  static const mealSnack = 'Ara öğün';
+  static const addAction = 'Ekle';
+  static const emptyMeal = 'Henüz öğün eklenmedi.';
+  static const deleteAction = 'Sil';
+  static const foodSearchHint = 'Yemek ara';
+  static const foodNotFound = 'Yemek bulunamadı';
+  static const amountLabel = 'Miktar';
+  static const addToMeal = 'Öğüne ekle';
+  static String mealSheetTitle(String meal) => '$meal — Yemek ekle';
+    // Active workout
+  static String exerciseOf(int i, int n) => 'Egzersiz $i/$n';
+  static const finishAction = 'Bitir';
+  static const hideDemo = 'Hareketi gizle';
+  static const showDemo = 'Hareketi göster';
+  static const demoSoon = 'Hareket gösterimi yakında eklenecek';
+  static const colSet = 'Set';
+  static const colPrevious = 'Önceki';
+  static const colKg = 'Kg';
+  static const colReps = 'Tekrar';
+  static const completeSet = 'Seti tamamla';
+  static const undoSet = 'Son seti geri al';
+  static String nextExerciseCard(String name) => 'Sıradaki: $name';
+  static const previousExercise = 'Önceki egzersiz';
+  static const suggestionFirst = 'İlk kez yapıyorsun: ağırlığı sen seç.';
+  static const suggestionIncrease = 'Geçen sefer üst sınırdaydın: ağırlık artırıldı.';
+  static const suggestionAddReps = 'Aynı ağırlıkla bir tekrar fazlasını dene.';
+  static const suggestionRepeat = 'Geçen seferki ağırlığı tekrar et.';
+  static const suggestionReduce = 'Geçen sefer zorlandın: ağırlık düşürüldü.';
+  static const decreaseKg = 'Ağırlığı azalt';
+  static const increaseKg = 'Ağırlığı artır';
+  static const decreaseReps = 'Tekrarı azalt';
+  static const increaseReps = 'Tekrarı artır';
+  static const restTitle = 'Dinlenme sayacı';
+  static String setDone(int n) => 'Set $n tamam';
+  static const remainingTime = 'kalan süre';
+  static String nextSetHint(String kg, int reps) => 'Sıradaki set: $kg kg × $reps';
+  static String nextExerciseHint(String name) => 'Sıradaki egzersiz: $name';
+  static const minus15 = '-15 sn';
+  static const plus15 = '+15 sn';
+  static const skipAction = 'Atla';
+  static const workoutDone = 'Antrenman tamamlandı';
+  static const statDuration = 'Süre';
+  static const statSets = 'Set';
+  static const statVolume = 'Toplam hacim';
+  static const closeAction = 'Kapat';
+  static const exitTitle = 'Antrenmandan çıkılsın mı?';
+  static const exitBody = 'Kaydettiğin setler duruyor, daha sonra devam edebilirsin.';
+  static const exitStay = 'Devam et';
+  static const exitLeave = 'Çık';
+  static const exitDiscard = 'Antrenmanı iptal et';
+  static const loadFailed = 'Antrenman açılamadı.';
+
+  // Exercise detail
+  static const muscleChest = 'Göğüs';
+  static const muscleBack = 'Sırt';
+  static const muscleShoulders = 'Omuz';
+  static const muscleSideDelts = 'Yan omuz';
+  static const muscleRearDelts = 'Arka omuz';
+  static const muscleBiceps = 'Biceps';
+  static const muscleTriceps = 'Triceps';
+  static const muscleQuads = 'Ön bacak';
+  static const muscleHamstrings = 'Arka bacak';
+  static const muscleGlutes = 'Kalça';
+  static const muscleCalves = 'Kalf';
+  static const muscleAbs = 'Karın';
+  static String mainMuscle(String name) => 'Ana: $name';
+  static const howTo = 'Nasıl yapılır';
+  static const commonMistakes = 'Sık yapılan hatalar';
+  static const alternatives = 'Alternatifler';
+  static const lastSets = 'Geçen seferki setler';
+  static const noHistory = 'Henüz kayıt yok.';
+  static const noGuide = 'Bu hareket için açıklama yakında eklenecek.';
+  static String setLine(int no, String kg, int reps) => '$no. set: $kg kg × $reps';
 }

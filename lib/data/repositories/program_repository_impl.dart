@@ -8,23 +8,20 @@ import '../local/app_database.dart';
 
 class ProgramRepositoryImpl implements ProgramRepository {
   ProgramRepositoryImpl(this._db, {DateTime Function()? now})
-      : _now = now ?? DateTime.now;
+    : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
   final DateTime Function() _now;
   static const _uuid = Uuid();
 
   @override
-  Future<void> saveActiveProgram(
-    WorkoutProgram program, {
-    String? name,
-  }) async {
+  Future<void> saveActiveProgram(WorkoutProgram program, {String? name}) async {
     final now = _now();
 
     await _db.transaction(() async {
-      await (_db.update(_db.programs)
-            ..where((t) => t.isActive.equals(true) & t.deletedAt.isNull()))
-          .write(
+      await (_db.update(
+        _db.programs,
+      )..where((t) => t.isActive.equals(true) & t.deletedAt.isNull())).write(
         ProgramsCompanion(
           isActive: const Value(false),
           updatedAt: Value(now),
@@ -33,7 +30,9 @@ class ProgramRepositoryImpl implements ProgramRepository {
       );
 
       final programId = _uuid.v4();
-      await _db.into(_db.programs).insert(
+      await _db
+          .into(_db.programs)
+          .insert(
             ProgramsCompanion.insert(
               id: programId,
               name: name ?? 'program',
@@ -46,7 +45,9 @@ class ProgramRepositoryImpl implements ProgramRepository {
 
       for (final day in program.days) {
         final dayId = _uuid.v4();
-        await _db.into(_db.programDays).insert(
+        await _db
+            .into(_db.programDays)
+            .insert(
               ProgramDaysCompanion.insert(
                 id: dayId,
                 programId: programId,
@@ -61,7 +62,9 @@ class ProgramRepositoryImpl implements ProgramRepository {
 
         for (var i = 0; i < day.exercises.length; i++) {
           final e = day.exercises[i];
-          await _db.into(_db.programExercises).insert(
+          await _db
+              .into(_db.programExercises)
+              .insert(
                 ProgramExercisesCompanion.insert(
                   id: _uuid.v4(),
                   dayId: dayId,
@@ -85,28 +88,31 @@ class ProgramRepositoryImpl implements ProgramRepository {
 
   @override
   Future<WorkoutProgram?> getActiveProgram() async {
-    final programRow = await (_db.select(_db.programs)
-          ..where((t) => t.isActive.equals(true) & t.deletedAt.isNull())
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
-          ..limit(1))
-        .getSingleOrNull();
+    final programRow =
+        await (_db.select(_db.programs)
+              ..where((t) => t.isActive.equals(true) & t.deletedAt.isNull())
+              ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+              ..limit(1))
+            .getSingleOrNull();
     if (programRow == null) return null;
 
-    final dayRows = await (_db.select(_db.programDays)
-          ..where(
-            (t) => t.programId.equals(programRow.id) & t.deletedAt.isNull(),
-          )
-          ..orderBy([(t) => OrderingTerm.asc(t.dayIndex)]))
-        .get();
+    final dayRows =
+        await (_db.select(_db.programDays)
+              ..where(
+                (t) => t.programId.equals(programRow.id) & t.deletedAt.isNull(),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.dayIndex)]))
+            .get();
 
     final days = <ProgramDay>[];
     final weeklySets = <MuscleGroup, int>{};
 
     for (final d in dayRows) {
-      final exRows = await (_db.select(_db.programExercises)
-            ..where((t) => t.dayId.equals(d.id) & t.deletedAt.isNull())
-            ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-          .get();
+      final exRows =
+          await (_db.select(_db.programExercises)
+                ..where((t) => t.dayId.equals(d.id) & t.deletedAt.isNull())
+                ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+              .get();
 
       final exercises = <ProgramExercise>[];
       for (final r in exRows) {

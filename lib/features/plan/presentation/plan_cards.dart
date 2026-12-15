@@ -122,7 +122,9 @@ class WeeklyProgramCard extends StatelessWidget {
               if (meta != null)
                 Text(
                   meta!,
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
             ],
           ),

@@ -8,7 +8,11 @@ enum NoticeTone { warning, error }
 
 /// A small tinted message box for safety notes and warnings.
 class NoticeCard extends StatelessWidget {
-  const NoticeCard({super.key, required this.text, this.tone = NoticeTone.warning});
+  const NoticeCard({
+    super.key,
+    required this.text,
+    this.tone = NoticeTone.warning,
+  });
 
   final String text;
   final NoticeTone tone;
@@ -16,8 +20,9 @@ class NoticeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
-    final color =
-        tone == NoticeTone.error ? scheme.error : context.appColors.warning;
+    final color = tone == NoticeTone.error
+        ? scheme.error
+        : context.appColors.warning;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),

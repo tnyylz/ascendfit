@@ -1,4 +1,5 @@
-﻿import 'package:ascendfit/core/theme/app_spacing.dart';
+import 'package:ascendfit/core/l10n/app_strings.dart';
+import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,27 +15,27 @@ class AppBottomNav extends StatelessWidget {
 
   static const _items = [
     _NavItem(
-      label: 'Bugün',
+      label: AppStrings.navToday,
       icon: Icons.home_outlined,
       activeIcon: Icons.home_rounded,
     ),
     _NavItem(
-      label: 'Antrenman',
+      label: AppStrings.navWorkout,
       icon: Icons.fitness_center_outlined,
       activeIcon: Icons.fitness_center_rounded,
     ),
     _NavItem(
-      label: 'Beslenme',
+      label: AppStrings.navNutrition,
       icon: Icons.restaurant_outlined,
       activeIcon: Icons.restaurant_rounded,
     ),
     _NavItem(
-      label: 'İlerleme',
+      label: AppStrings.navProgress,
       icon: Icons.show_chart_outlined,
       activeIcon: Icons.show_chart_rounded,
     ),
     _NavItem(
-      label: 'Profil',
+      label: AppStrings.navProfile,
       icon: Icons.person_outline_rounded,
       activeIcon: Icons.person_rounded,
     ),
@@ -47,7 +48,7 @@ class AppBottomNav extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
+        color: colors.surface,
         border: Border(top: BorderSide(color: colors.outlineVariant)),
       ),
       child: SafeArea(
@@ -63,15 +64,18 @@ class AppBottomNav extends StatelessWidget {
             children: List.generate(_items.length, (index) {
               final item = _items[index];
               final selected = index == selectedIndex;
-              final itemColor =
-                  selected ? colors.primary : colors.onSurfaceVariant;
+              final itemColor = selected
+                  ? colors.primary
+                  : colors.onSurfaceVariant;
 
               return Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   onTap: () => onSelect(index),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: AppSpacing.touch),
+                    constraints: const BoxConstraints(
+                      minHeight: AppSpacing.touch,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -102,8 +106,9 @@ class AppBottomNav extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: text.labelSmall?.copyWith(
                             color: itemColor,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w400,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w400,
                           ),
                         ),
                       ],

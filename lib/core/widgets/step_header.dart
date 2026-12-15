@@ -62,9 +62,9 @@ class StepHeader extends StatelessWidget {
         const SizedBox(width: AppSpacing.md),
         Text(
           AppStrings.stepOf(step),
-          style: context.textStyles.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ).tabular,
+          style: context.textStyles.labelMedium
+              ?.copyWith(color: scheme.onSurfaceVariant)
+              .tabular,
         ),
       ],
     );

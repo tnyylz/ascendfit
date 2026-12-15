@@ -1,23 +1,17 @@
-﻿import 'package:ascendfit/core/l10n/app_strings.dart';
+import 'package:ascendfit/core/l10n/app_strings.dart';
 import 'package:ascendfit/core/l10n/labels.dart';
 import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
-import 'package:ascendfit/core/widgets/app_bottom_nav.dart';
 import 'package:ascendfit/domain/models/workout_program.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ascendfit/data/providers.dart';
+import 'package:ascendfit/features/workout/presentation/active_workout_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 class WorkoutScreen extends ConsumerStatefulWidget {
-  const WorkoutScreen({
-    super.key,
-    this.currentTabIndex = 1,
-    this.onTabSelected,
-  });
-
-  final int currentTabIndex;
-  final ValueChanged<int>? onTabSelected;
+  const WorkoutScreen({super.key});
 
   @override
   ConsumerState<WorkoutScreen> createState() => _WorkoutScreenState();
@@ -34,12 +28,35 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     ('Triceps Pushdown', '3 × 12', 'Arka Kol'),
   ];
 
-  String _formatExerciseTitle(String exerciseId) {
-    final parts = exerciseId.split('_').where((e) => e.isNotEmpty).toList();
-    if (parts.isEmpty) return exerciseId;
-    return parts
-        .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
-        .join(' ');
+  Future<void> _startWorkout(
+    WorkoutProgram? program,
+    ProgramDay? selected,
+  ) async {
+    if (program == null || selected == null) return;
+    final repo = ref.read(workoutRepositoryProvider);
+    var active = await repo.getActiveSession();
+    // An old unfinished session (more than 12 hours) is dropped.
+    if (active != null &&
+        DateTime.now().difference(active.startedAt) >
+            const Duration(hours: 12)) {
+      await repo.discardSession(active.id);
+      active = null;
+    }
+    var day = selected;
+    final activeDayIndex = active?.dayIndex;
+    if (activeDayIndex != null) {
+      for (final d in program.days) {
+        if (d.index == activeDayIndex) day = d;
+      }
+    }
+    final resumeId = active?.id;
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ActiveWorkoutScreen(day: day, resumeSessionId: resumeId),
+      ),
+    );
   }
 
   void _showNotice(String title, String message) {
@@ -84,8 +101,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         : 'Klasik Fizik';
 
     final List<ProgramDay> days = program?.days ?? const [];
-    final int safeIndex =
-        days.isEmpty ? 0 : _selectedDayIndex.clamp(0, days.length - 1);
+    final int safeIndex = days.isEmpty
+        ? 0
+        : _selectedDayIndex.clamp(0, days.length - 1);
     final ProgramDay? activeDay = days.isNotEmpty ? days[safeIndex] : null;
 
     final String dayLabel = (program != null && activeDay != null)
@@ -168,7 +186,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                             color: selected
                                 ? colors.primary
                                 : colors.surfaceContainerLowest,
-                            borderRadius: BorderRadius.circular(AppRadius.input),
+                            borderRadius: BorderRadius.circular(
+                              AppRadius.input,
+                            ),
                             border: Border.all(color: colors.outlineVariant),
                           ),
                           child: Column(
@@ -235,7 +255,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: colors.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(AppRadius.full),
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.full,
+                              ),
                               border: Border.all(color: colors.outlineVariant),
                             ),
                             child: Text(
@@ -251,7 +273,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                       if (activeDay != null && activeDay.exercises.isNotEmpty)
                         ...activeDay.exercises.map((ex) {
                           return _ExerciseRow(
-                            title: _formatExerciseTitle(ex.exerciseId),
+                            title: exerciseDisplayName(ex.exerciseId),
                             setsReps: '${ex.sets} × ${ex.repMin}',
                             tag: ex.muscle.name,
                           );
@@ -272,10 +294,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                   width: double.infinity,
                   height: AppSpacing.buttonHeight,
                   child: FilledButton.icon(
-                    onPressed: () => _showNotice(
-                      dayLabel,
-                      'Seans takibi başlatılmaya hazır. Egzersiz setleri sırayla kaydedilecek.',
-                    ),
+                    onPressed: () => _startWorkout(program, activeDay),
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('Antrenmanı başlat'),
                   ),
@@ -292,10 +311,6 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
             ),
           ),
         ),
-      ),
-      bottomNavigationBar: AppBottomNav(
-        selectedIndex: widget.currentTabIndex,
-        onSelect: widget.onTabSelected ?? (_) {},
       ),
     );
   }

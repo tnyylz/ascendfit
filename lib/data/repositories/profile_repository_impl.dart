@@ -8,7 +8,7 @@ import '../local/app_database.dart';
 
 class ProfileRepositoryImpl implements ProfileRepository {
   ProfileRepositoryImpl(this._db, {DateTime Function()? now})
-      : _now = now ?? DateTime.now;
+    : _now = now ?? DateTime.now;
 
   final AppDatabase _db;
   final DateTime Function() _now;
@@ -17,9 +17,10 @@ class ProfileRepositoryImpl implements ProfileRepository {
 
   @override
   Future<UserSetup?> getSetup() async {
-    final row = await (_db.select(_db.profiles)
-          ..where((t) => t.id.equals(_localId) & t.deletedAt.isNull()))
-        .getSingleOrNull();
+    final row =
+        await (_db.select(_db.profiles)
+              ..where((t) => t.id.equals(_localId) & t.deletedAt.isNull()))
+            .getSingleOrNull();
     if (row == null) return null;
 
     final equipment = row.equipment
@@ -54,14 +55,18 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final p = setup.profile;
     final t = setup.training;
     final birthYear = now.year - p.age;
-    final equipment = (t.equipment.map((e) => e.name).toList()..sort()).join(',');
+    final equipment = (t.equipment.map((e) => e.name).toList()..sort()).join(
+      ',',
+    );
 
-    final existing = await (_db.select(_db.profiles)
-          ..where((r) => r.id.equals(_localId)))
-        .getSingleOrNull();
+    final existing = await (_db.select(
+      _db.profiles,
+    )..where((r) => r.id.equals(_localId))).getSingleOrNull();
 
     if (existing == null) {
-      await _db.into(_db.profiles).insert(
+      await _db
+          .into(_db.profiles)
+          .insert(
             ProfilesCompanion.insert(
               id: _localId,
               birthYear: birthYear,
@@ -81,8 +86,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
             ),
           );
     } else {
-      await (_db.update(_db.profiles)..where((r) => r.id.equals(_localId)))
-          .write(
+      await (_db.update(
+        _db.profiles,
+      )..where((r) => r.id.equals(_localId))).write(
         ProfilesCompanion(
           birthYear: Value(birthYear),
           sex: Value(p.sex),

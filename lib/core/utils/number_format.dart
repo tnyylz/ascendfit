@@ -14,3 +14,7 @@ String formatDecimal(double value) {
   if (value == value.roundToDouble()) return value.round().toString();
   return value.toStringAsFixed(1).replaceAll('.', ',');
 }
+
+/// 76 -> "76,0" (always one decimal, Turkish decimal comma).
+String formatOneDecimal(double value) =>
+    value.toStringAsFixed(1).replaceAll('.', ',');

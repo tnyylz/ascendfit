@@ -1,4 +1,5 @@
-﻿import 'package:ascendfit/core/l10n/app_strings.dart';
+import 'package:ascendfit/core/utils/number_format.dart';
+import 'package:ascendfit/core/l10n/app_strings.dart';
 import 'package:ascendfit/core/l10n/labels.dart';
 import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
@@ -13,29 +14,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({
-    super.key,
-    this.currentTabIndex = 4,
-    this.onTabSelected,
-    this.onGoalTap,
-  });
+  const ProfileScreen({super.key, this.onGoalTap});
 
-  final int currentTabIndex;
-  final ValueChanged<int>? onTabSelected;
   final VoidCallback? onGoalTap;
 
-  String _formatNumber(double value) {
-    if (value == value.roundToDouble()) {
-      return value.toInt().toString();
-    }
-    return value.toStringAsFixed(1);
-  }
-
   String _themeLabel(ThemeMode mode) => switch (mode) {
-        ThemeMode.light => AppStrings.themeLight,
-        ThemeMode.dark => AppStrings.themeDark,
-        ThemeMode.system => AppStrings.themeSystem,
-      };
+    ThemeMode.light => AppStrings.themeLight,
+    ThemeMode.dark => AppStrings.themeDark,
+    ThemeMode.system => AppStrings.themeSystem,
+  };
 
   Future<void> _cycleTheme(WidgetRef ref, ThemeMode current) async {
     final next = switch (current) {
@@ -99,19 +86,21 @@ class ProfileScreen extends ConsumerWidget {
     final training = setup?.training;
     final Goal goal = profile?.goal ?? Goal.gainMuscle;
     final String goalTitle = goalNoun(goal);
-    final String avatarInitial =
-        goalTitle.isNotEmpty ? goalTitle.characters.first.toUpperCase() : 'A';
+    final String avatarInitial = goalTitle.isNotEmpty
+        ? goalTitle.characters.first.toUpperCase()
+        : 'A';
 
     final String subtitleText = training != null
         ? '${AppStrings.daysMeta(training.daysPerWeek)} • ${experienceLabel(training.experience)}'
         : AppStrings.appName;
 
-    final String weightText =
-        profile != null ? '${_formatNumber(profile.weightKg)} kg' : '— kg';
-    final String heightText =
-        profile != null ? '${_formatNumber(profile.heightCm)} cm' : '— cm';
-    final String ageText =
-        profile != null ? '${profile.age} yaş' : '— yaş';
+    final String weightText = profile != null
+        ? '${formatDecimal(profile.weightKg)} kg'
+        : '— kg';
+    final String heightText = profile != null
+        ? '${formatDecimal(profile.heightCm)} cm'
+        : '— cm';
+    final String ageText = profile != null ? '${profile.age} yaş' : '— yaş';
 
     final String targetSummary = target != null
         ? '${target.kcal} kcal • ${target.proteinG} g protein'
@@ -149,12 +138,13 @@ class ProfileScreen extends ConsumerWidget {
                 _GoalSummaryCard(
                   goalTitle: goalTitle,
                   targetSummary: targetSummary,
-                  onTap: onGoalTap ??
+                  onTap:
+                      onGoalTap ??
                       () => _showInfoSheet(
-                            context,
-                            'Hedefim',
-                            '$goalTitle — $targetSummary',
-                          ),
+                        context,
+                        'Hedefim',
+                        '$goalTitle — $targetSummary',
+                      ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _SettingsCard(
@@ -182,19 +172,15 @@ class ProfileScreen extends ConsumerWidget {
                   onLogoutTap: kDebugMode
                       ? () => _resetData(context, ref)
                       : () => _showInfoSheet(
-                            context,
-                            'Çıkış yap',
-                            'Yerel oturum sıfırlama yalnızca geliştirme modunda aktiftir.',
-                          ),
+                          context,
+                          'Çıkış yap',
+                          'Yerel oturum sıfırlama yalnızca geliştirme modunda aktiftir.',
+                        ),
                 ),
               ],
             ),
           ),
         ),
-      ),
-      bottomNavigationBar: _ProfileBottomNav(
-        selectedIndex: currentTabIndex,
-        onSelect: onTabSelected ?? (_) {},
       ),
     );
   }
@@ -255,7 +241,9 @@ class _ProfileIdentityCard extends StatelessWidget {
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       subtitle,
-                      style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                      style: text.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -478,15 +466,14 @@ class _SettingsTile extends StatelessWidget {
               Icon(icon, size: 22, color: muted),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Text(
-                  title,
-                  style: text.bodyLarge?.copyWith(color: fg),
-                ),
+                child: Text(title, style: text.bodyLarge?.copyWith(color: fg)),
               ),
               if (trailingText != null) ...[
                 Text(
                   trailingText!,
-                  style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
               ],
@@ -497,132 +484,4 @@ class _SettingsTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ProfileBottomNav extends StatelessWidget {
-  const _ProfileBottomNav({
-    required this.selectedIndex,
-    required this.onSelect,
-  });
-
-  final int selectedIndex;
-  final ValueChanged<int> onSelect;
-
-  static const _items = [
-    _NavItemData(
-      label: 'Bugün',
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
-    ),
-    _NavItemData(
-      label: 'Antrenman',
-      icon: Icons.fitness_center_outlined,
-      activeIcon: Icons.fitness_center_rounded,
-    ),
-    _NavItemData(
-      label: 'Beslenme',
-      icon: Icons.restaurant_outlined,
-      activeIcon: Icons.restaurant_rounded,
-    ),
-    _NavItemData(
-      label: 'İlerleme',
-      icon: Icons.show_chart_outlined,
-      activeIcon: Icons.show_chart_rounded,
-    ),
-    _NavItemData(
-      label: 'Profil',
-      icon: Icons.person_outline_rounded,
-      activeIcon: Icons.person_rounded,
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = context.textStyles;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLowest,
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xs,
-            AppSpacing.sm,
-            AppSpacing.xs,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            children: List.generate(_items.length, (index) {
-              final item = _items[index];
-              final selected = index == selectedIndex;
-              final itemColor =
-                  selected ? colors.primary : colors.onSurfaceVariant;
-
-              return Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  onTap: () => onSelect(index),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: AppSpacing.touch),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedContainer(
-                          duration: AppMotion.stateChange,
-                          curve: AppMotion.easeOut,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.xs,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? colors.primaryContainer
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
-                          child: Icon(
-                            selected ? item.activeIcon : item.icon,
-                            size: 24,
-                            color: itemColor,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelSmall?.copyWith(
-                            color: itemColor,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItemData {
-  const _NavItemData({
-    required this.label,
-    required this.icon,
-    required this.activeIcon,
-  });
-
-  final String label;
-  final IconData icon;
-  final IconData activeIcon;
 }

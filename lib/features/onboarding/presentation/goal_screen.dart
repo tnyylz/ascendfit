@@ -32,9 +32,9 @@ class GoalScreen extends ConsumerWidget {
       subtitle: AppStrings.goalSubtitle,
       ctaLabel: AppStrings.next,
       ctaEnabled: !state.goalBlocked,
-      onCta: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const PhysiqueScreen()),
-      ),
+      onCta: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const PhysiqueScreen())),
       child: Column(
         children: [
           for (final goal in Goal.values) ...[
@@ -107,7 +107,9 @@ class _GoalCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   goalOptionDescription(goal),
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
