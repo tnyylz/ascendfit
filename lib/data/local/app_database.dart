@@ -21,6 +21,7 @@ part 'app_database.g.dart';
     WorkoutSessions,
     WorkoutSets,
     FoodLogEntries,
+    CustomFoods,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -38,9 +39,9 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// 1: first version. 2: food log table added.
+  /// 1: first version. 2: food log table added. 3: custom foods table added.
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -48,6 +49,9 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(foodLogEntries);
+      }
+      if (from < 3) {
+        await m.createTable(customFoods);
       }
     },
     beforeOpen: (details) async {

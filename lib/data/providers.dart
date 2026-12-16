@@ -7,6 +7,7 @@ import '../domain/repositories/profile_repository.dart';
 import '../domain/repositories/program_repository.dart';
 import '../domain/repositories/workout_repository.dart';
 import 'local/app_database.dart';
+import 'repositories/custom_food_repository_impl.dart';
 import 'repositories/food_log_repository_impl.dart';
 import 'repositories/measurement_repository_impl.dart';
 import 'repositories/nutrition_repository_impl.dart';
@@ -43,4 +44,8 @@ final workoutRepositoryProvider = Provider<WorkoutRepository>(
 
 final foodLogRepositoryProvider = Provider<FoodLogRepository>(
   (ref) => FoodLogRepositoryImpl(ref.watch(appDatabaseProvider)),
+);
+
+final customFoodRepositoryProvider = Provider<CustomFoodRepository>(
+  (ref) => CustomFoodRepository(ref.watch(appDatabaseProvider)),
 );

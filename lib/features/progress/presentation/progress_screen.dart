@@ -1,11 +1,14 @@
-import 'package:ascendfit/features/progress/application/progress_providers.dart';
-import 'package:ascendfit/domain/nutrition/safety_limits.dart';
-import 'package:ascendfit/domain/models/body_measurement.dart';
-import 'package:ascendfit/data/providers.dart';
 import 'package:ascendfit/core/l10n/app_strings.dart';
-import 'package:ascendfit/core/utils/number_format.dart';
+import 'package:ascendfit/core/l10n/labels.dart';
 import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
+import 'package:ascendfit/core/utils/number_format.dart';
+import 'package:ascendfit/data/providers.dart';
+import 'package:ascendfit/domain/models/body_measurement.dart';
+import 'package:ascendfit/domain/nutrition/safety_limits.dart';
+import 'package:ascendfit/features/progress/application/progress_providers.dart';
+import 'package:ascendfit/features/progress/presentation/measurements_tab.dart';
+import 'package:ascendfit/features/progress/presentation/strength_tab.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +21,7 @@ class ProgressScreen extends ConsumerStatefulWidget {
 }
 
 class _ProgressScreenState extends ConsumerState<ProgressScreen> {
-  int _selectedCategory = 0; // 0: Kilo, 1: Ölçüler, 2: Güç
+  int _selectedCategory = 0; // 0: Kilo, 1: Olculer, 2: Guc
 
   void _openAddMeasurementSheet(double lastWeight) {
     final controller = TextEditingController(
@@ -40,7 +43,10 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Ölçü ekle', style: context.textStyles.titleMedium),
+              Text(
+                '\u00d6l\u00e7\u00fc ekle',
+                style: context.textStyles.titleMedium,
+              ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: controller,
@@ -48,7 +54,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
-                  labelText: 'Güncel kilo (kg)',
+                  labelText: 'G\u00fcncel kilo (kg)',
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -92,6 +98,8 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final profile = ref.watch(setupProvider).value?.profile;
     final measurements =
         ref.watch(measurementsProvider).value ?? const <BodyMeasurement>[];
+    final stats = ref.watch(progressStatsProvider);
+
     final List<double> weightSeries = measurements.isNotEmpty
         ? [for (final m in measurements) m.weightKg]
         : [if (profile != null) profile.weightKg];
@@ -103,12 +111,18 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
 
     final double currentWeight = weightSeries.isNotEmpty
         ? weightSeries.last
-        : (profile?.weightKg ?? 76.0);
+        : (profile?.weightKg ?? 70.0);
     final double firstWeight = weightSeries.isNotEmpty
         ? weightSeries.first
         : currentWeight;
     final double delta = currentWeight - firstWeight;
     final String deltaPrefix = delta >= 0 ? '+' : '';
+
+    final String volumeText =
+        '${formatThousands(stats.weeklyVolumeKg.round())} kg';
+    final String volumeDeltaText = stats.volumeChangePct == null
+        ? '\u2014'
+        : '${stats.volumeChangePct! >= 0 ? '+' : ''}%${stats.volumeChangePct} ge\u00e7en hafta';
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -128,7 +142,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('İlerleme', style: text.titleLarge),
+                    Text('\u0130lerleme', style: text.titleLarge),
                     Text(
                       AppStrings.measurementCount(weightSeries.length),
                       style: text.bodySmall?.copyWith(
@@ -147,7 +161,11 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   ),
                   child: Row(
                     children: List.generate(3, (index) {
-                      const labels = ['Kilo', 'Ölçüler', 'Güç'];
+                      const labels = [
+                        'Kilo',
+                        '\u00d6l\u00e7\u00fcler',
+                        'G\u00fc\u00e7',
+                      ];
                       final selected = index == _selectedCategory;
                       return Expanded(
                         child: InkWell(
@@ -185,218 +203,242 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.screen),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLowest,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: colors.outlineVariant),
+                if (_selectedCategory == 1)
+                  const MeasurementsTab()
+                else if (_selectedCategory == 2)
+                  const StrengthTab()
+                else ...[
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.screen),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'G\u00fcncel kilo',
+                                  style: text.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Text(
+                                      formatOneDecimal(currentWeight),
+                                      style: text.headlineMedium,
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Text(
+                                      'kg',
+                                      style: text.bodyMedium?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.primaryContainer,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.full,
+                                ),
+                              ),
+                              child: Text(
+                                '$deltaPrefix${formatOneDecimal(delta)} kg',
+                                style: text.labelSmall?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 140,
+                          child: CustomPaint(
+                            painter: _WeightSeriesPainter(
+                              values: weightSeries,
+                              lineColor: colors.primary,
+                              fillColor: colors.primaryContainer,
+                              gridColor: colors.outlineVariant,
+                              dotColor: colors.surface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${AppStrings.firstLabel} (${formatOneDecimal(firstWeight)})',
+                              style: text.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              spanDays > 0 ? AppStrings.daysSpan(spanDays) : '',
+                              style: text.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              '${AppStrings.lastLabel} (${formatOneDecimal(currentWeight)})',
+                              style: text.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: colors.outlineVariant),
+                          ),
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Güncel kilo',
+                                'Haftal\u0131k hacim',
                                 style: text.bodySmall?.copyWith(
                                   color: colors.onSurfaceVariant,
                                 ),
                               ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(volumeText, style: text.titleLarge),
                               const SizedBox(height: AppSpacing.xs),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  Text(
-                                    formatOneDecimal(currentWeight),
-                                    style: text.headlineMedium,
-                                  ),
-                                  const SizedBox(width: AppSpacing.xs),
-                                  Text(
-                                    'kg',
-                                    style: text.bodyMedium?.copyWith(
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+                              Text(
+                                volumeDeltaText,
+                                style: text.labelSmall?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ],
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
-                              vertical: AppSpacing.xs,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.primaryContainer,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.full,
-                              ),
-                            ),
-                            child: Text(
-                              '$deltaPrefix${formatOneDecimal(delta)} kg',
-                              style: text.labelSmall?.copyWith(
-                                color: colors.primary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 140,
-                        child: CustomPaint(
-                          painter: _WeightSeriesPainter(
-                            values: weightSeries,
-                            lineColor: colors.primary,
-                            fillColor: colors.primaryContainer,
-                            gridColor: colors.outlineVariant,
-                            dotColor: colors.surface,
-                          ),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '${AppStrings.firstLabel} (${formatOneDecimal(firstWeight)})',
-                            style: text.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: colors.outlineVariant),
                           ),
-                          Text(
-                            spanDays > 0 ? AppStrings.daysSpan(spanDays) : '',
-                            style: text.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Toplam antrenman',
+                                style: text.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                '${stats.totalSessions} seans',
+                                style: text.titleLarge,
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                'Tamamlanan kay\u0131tlar',
+                                style: text.labelSmall?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            '${AppStrings.lastLabel} (${formatOneDecimal(currentWeight)})',
-                            style: text.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerLowest,
-                          borderRadius: BorderRadius.circular(AppRadius.card),
-                          border: Border.all(color: colors.outlineVariant),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: AppSpacing.md),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.screen),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Haftalık hacim',
-                              style: text.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
+                              'Ki\u015fisel rekorlar',
+                              style: text.titleMedium,
                             ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Text('14.280 kg', style: text.titleLarge),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              '+%6 geçen hafta',
-                              style: text.labelSmall?.copyWith(
-                                color: colors.primary,
-                                fontWeight: FontWeight.w500,
-                              ),
+                            Icon(
+                              Icons.emoji_events_outlined,
+                              size: 20,
+                              color: colors.secondary,
                             ),
                           ],
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainerLowest,
-                          borderRadius: BorderRadius.circular(AppRadius.card),
-                          border: Border.all(color: colors.outlineVariant),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Toplam antrenman',
-                              style: text.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
+                        const SizedBox(height: AppSpacing.md),
+                        if (stats.personalRecords.isEmpty)
+                          Text(
+                            'Hen\u00fcz kaydedilmi\u015f antrenman seti yok.',
+                            style: text.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
                             ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Text('32 seans', style: text.titleLarge),
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              '5 günlük seri',
-                              style: text.labelSmall?.copyWith(
-                                color: colors.primary,
-                                fontWeight: FontWeight.w500,
-                              ),
+                          )
+                        else
+                          ...stats.personalRecords.map(
+                            (item) => _PrRow(
+                              exerciseDisplayName(item.exerciseId),
+                              '${formatDecimal(item.bestSet.weightKg)} kg \u00d7 ${item.bestSet.reps}',
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.screen),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerLowest,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: colors.outlineVariant),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Kişisel rekorlar', style: text.titleMedium),
-                          Icon(
-                            Icons.emoji_events_outlined,
-                            size: 20,
-                            color: colors.secondary,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      const _PrRow('Bench Press', '80 kg × 5'),
-                      const _PrRow('Squat', '110 kg × 5'),
-                      const _PrRow('Barbell Row', '75 kg × 8'),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SizedBox(
-                  width: double.infinity,
-                  height: AppSpacing.buttonHeight,
-                  child: FilledButton.icon(
-                    onPressed: () => _openAddMeasurementSheet(currentWeight),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Ölçü ekle'),
+                  const SizedBox(height: AppSpacing.md),
+                  SizedBox(
+                    width: double.infinity,
+                    height: AppSpacing.buttonHeight,
+                    child: FilledButton.icon(
+                      onPressed: () => _openAddMeasurementSheet(currentWeight),
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('\u00d6l\u00e7\u00fc ekle'),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

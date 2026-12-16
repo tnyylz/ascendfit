@@ -200,7 +200,7 @@ class AppStrings {
   static const amountLabel = 'Miktar';
   static const addToMeal = 'Öğüne ekle';
   static String mealSheetTitle(String meal) => '$meal — Yemek ekle';
-    // Active workout
+  // Active workout
   static String exerciseOf(int i, int n) => 'Egzersiz $i/$n';
   static const finishAction = 'Bitir';
   static const hideDemo = 'Hareketi gizle';
@@ -215,7 +215,8 @@ class AppStrings {
   static String nextExerciseCard(String name) => 'Sıradaki: $name';
   static const previousExercise = 'Önceki egzersiz';
   static const suggestionFirst = 'İlk kez yapıyorsun: ağırlığı sen seç.';
-  static const suggestionIncrease = 'Geçen sefer üst sınırdaydın: ağırlık artırıldı.';
+  static const suggestionIncrease =
+      'Geçen sefer üst sınırdaydın: ağırlık artırıldı.';
   static const suggestionAddReps = 'Aynı ağırlıkla bir tekrar fazlasını dene.';
   static const suggestionRepeat = 'Geçen seferki ağırlığı tekrar et.';
   static const suggestionReduce = 'Geçen sefer zorlandın: ağırlık düşürüldü.';
@@ -226,7 +227,8 @@ class AppStrings {
   static const restTitle = 'Dinlenme sayacı';
   static String setDone(int n) => 'Set $n tamam';
   static const remainingTime = 'kalan süre';
-  static String nextSetHint(String kg, int reps) => 'Sıradaki set: $kg kg × $reps';
+  static String nextSetHint(String kg, int reps) =>
+      'Sıradaki set: $kg kg × $reps';
   static String nextExerciseHint(String name) => 'Sıradaki egzersiz: $name';
   static const minus15 = '-15 sn';
   static const plus15 = '+15 sn';
@@ -237,7 +239,8 @@ class AppStrings {
   static const statVolume = 'Toplam hacim';
   static const closeAction = 'Kapat';
   static const exitTitle = 'Antrenmandan çıkılsın mı?';
-  static const exitBody = 'Kaydettiğin setler duruyor, daha sonra devam edebilirsin.';
+  static const exitBody =
+      'Kaydettiğin setler duruyor, daha sonra devam edebilirsin.';
   static const exitStay = 'Devam et';
   static const exitLeave = 'Çık';
   static const exitDiscard = 'Antrenmanı iptal et';
@@ -263,5 +266,30 @@ class AppStrings {
   static const lastSets = 'Geçen seferki setler';
   static const noHistory = 'Henüz kayıt yok.';
   static const noGuide = 'Bu hareket için açıklama yakında eklenecek.';
-  static String setLine(int no, String kg, int reps) => '$no. set: $kg kg × $reps';
+  static String setLine(int no, String kg, int reps) =>
+      '$no. set: $kg kg × $reps';
+  // Progress tabs
+  static const noMeasurements = 'Henüz ölçü kaydı yok.';
+  static const addMeasurement = 'Ölçü ekle';
+  static const measurementHistory = 'Geçmiş';
+  static const latestMeasurements = 'Son ölçüler';
+  static const fieldWeight = 'Kilo';
+  static const fieldWaist = 'Bel';
+  static const fieldChest = 'Göğüs';
+  static const fieldArm = 'Kol';
+  static const fieldThigh = 'Uyluk';
+  static const saveAction = 'Kaydet';
+  static const optionalHint = 'İsteğe bağlı';
+  static const invalidValue = 'Geçerli bir değer gir.';
+  static const noStrengthData = 'Henüz kaydedilmiş antrenman seti yok.';
+  static const strengthTitle = 'Tahmini 1TM gelişimi';
+  static const oneRmNote =
+      'Tahmini 1TM: tek tekrarda kaldırabileceğin yaklaşık ağırlık.';
+  static const needTwoWorkouts =
+      'Grafik için aynı harekette en az iki antrenman gerekir.';
+  static const recordLabel = 'Rekor';
+  static const lastWorkoutLabel = 'Son antrenman';
+  static const changeLabel = 'Değişim';
+  static const allRecords = 'Kişisel rekorlar';
+  static String setText(String kg, int reps) => '$kg kg × $reps';
 }

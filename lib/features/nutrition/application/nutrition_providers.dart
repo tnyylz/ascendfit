@@ -12,3 +12,7 @@ final foodLogProvider = FutureProvider.family<List<FoodLogEntry>, DateTime>((
 ) {
   return ref.watch(foodLogRepositoryProvider).getForDay(day);
 });
+
+final customFoodsProvider = FutureProvider<List<FoodItem>>((ref) {
+  return ref.watch(customFoodRepositoryProvider).getAll();
+});

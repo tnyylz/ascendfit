@@ -16,6 +16,7 @@ import 'package:ascendfit/domain/models/workout_log.dart';
 import 'package:ascendfit/domain/models/workout_program.dart';
 import 'package:ascendfit/domain/training/progression_engine.dart';
 import 'package:ascendfit/features/workout/application/active_workout_controller.dart';
+import 'package:ascendfit/features/progress/application/progress_providers.dart';
 import 'package:ascendfit/features/workout/application/workout_providers.dart';
 import 'package:ascendfit/features/workout/presentation/exercise_detail_screen.dart';
 import 'package:ascendfit/features/workout/presentation/rest_timer_sheet.dart';
@@ -203,6 +204,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       await _c.finish();
     }
     ref.invalidate(lastPerformanceProvider);
+    ref.invalidate(recentWorkoutSessionsProvider);
     if (!mounted) return;
     if (sets > 0) {
       await showDialog<void>(
@@ -246,6 +248,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     if (choice == _ExitChoice.discard) {
       await _c.discard();
       ref.invalidate(lastPerformanceProvider);
+      ref.invalidate(recentWorkoutSessionsProvider);
       if (mounted) Navigator.of(context).pop();
     } else if (choice == _ExitChoice.leave) {
       Navigator.of(context).pop();

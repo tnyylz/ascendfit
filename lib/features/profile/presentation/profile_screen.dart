@@ -9,14 +9,25 @@ import 'package:ascendfit/domain/models/enums.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
 import 'package:ascendfit/features/onboarding/application/onboarding_controller.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
+import 'package:ascendfit/features/sync/application/sync_providers.dart';
+import 'package:ascendfit/features/sync/domain/cloud_sync_models.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, this.onGoalTap});
 
   final VoidCallback? onGoalTap;
+
+  @override
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _isSyncing = false;
+  String? _statusMessage;
 
   String _themeLabel(ThemeMode mode) => switch (mode) {
     ThemeMode.light => AppStrings.themeLight,
@@ -42,6 +53,77 @@ class ProfileScreen extends ConsumerWidget {
     await ref.read(setupProvider.future);
     if (context.mounted) {
       Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
+  Future<String?> _resolveUserId(WidgetRef ref) async {
+    if (!ref.read(firebaseInitializedProvider)) return null;
+    final current = FirebaseAuth.instance.currentUser;
+    if (current != null) return current.uid;
+    final cred = await FirebaseAuth.instance.signInAnonymously();
+    return cred.user?.uid;
+  }
+
+  Future<void> _syncNow(CloudSyncConsent consent) async {
+    if (_isSyncing) return;
+    setState(() {
+      _isSyncing = true;
+      _statusMessage = null;
+    });
+    try {
+      final uid = await _resolveUserId(ref) ?? '';
+      final report = await ref
+          .read(cloudSyncServiceProvider)
+          .syncPending(userId: uid, consent: consent);
+      if (!mounted) return;
+      if (report.wasSkipped) {
+        final msg = switch (report.skippedReason) {
+          'consent_required' =>
+            'Bulut senkronu için önce açık rıza anahtarını açın.',
+          'firebase_not_initialized' =>
+            'Firebase oturumu bu ortamda aktif değil.',
+          _ => 'Senkron atlandı (${report.skippedReason}).',
+        };
+        setState(() => _statusMessage = msg);
+      } else {
+        setState(
+          () => _statusMessage =
+              '${report.uploadedCount} kayıt buluta eşitlendi.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _statusMessage = 'Senkron hatası: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
+      }
+    }
+  }
+
+  Future<void> _deleteCloudData() async {
+    if (_isSyncing) return;
+    setState(() {
+      _isSyncing = true;
+      _statusMessage = null;
+    });
+    try {
+      final uid = await _resolveUserId(ref) ?? '';
+      await ref.read(cloudSyncServiceProvider).deleteUserCloudData(userId: uid);
+      if (mounted) {
+        setState(
+          () => _statusMessage = 'Buluttaki kullanıcı verileri silindi.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _statusMessage = 'Silme hatası: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
+      }
     }
   }
 
@@ -75,12 +157,19 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = context.colors;
     final text = context.textStyles;
     final themeMode = ref.watch(themeModeProvider);
     final setup = ref.watch(setupProvider).value;
     final target = ref.watch(latestTargetProvider).value;
+    final consent =
+        ref.watch(cloudSyncConsentProvider).value ??
+        const CloudSyncConsent(
+          enabled: false,
+          policyVersion: CloudSyncConsent.currentPolicyVersion,
+        );
+    final lastSynced = ref.watch(lastSyncedAtProvider).value;
 
     final profile = setup?.profile;
     final training = setup?.training;
@@ -105,6 +194,10 @@ class ProfileScreen extends ConsumerWidget {
     final String targetSummary = target != null
         ? '${target.kcal} kcal • ${target.proteinG} g protein'
         : '— kcal • — g protein';
+
+    final String lastSyncText = lastSynced != null
+        ? '${lastSynced.day.toString().padLeft(2, '0')}.${lastSynced.month.toString().padLeft(2, '0')} ${lastSynced.hour.toString().padLeft(2, '0')}:${lastSynced.minute.toString().padLeft(2, '0')}'
+        : 'Henüz yapılmadı';
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -139,12 +232,26 @@ class ProfileScreen extends ConsumerWidget {
                   goalTitle: goalTitle,
                   targetSummary: targetSummary,
                   onTap:
-                      onGoalTap ??
+                      widget.onGoalTap ??
                       () => _showInfoSheet(
                         context,
                         'Hedefim',
                         '$goalTitle — $targetSummary',
                       ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _CloudSyncCard(
+                  consentEnabled: consent.hasCurrentConsent,
+                  isBusy: _isSyncing,
+                  lastSyncText: lastSyncText,
+                  statusMessage: _statusMessage,
+                  onToggleConsent: (value) async {
+                    await ref
+                        .read(cloudSyncConsentProvider.notifier)
+                        .setConsentEnabled(value);
+                  },
+                  onSyncNow: () => _syncNow(consent),
+                  onDeleteCloud: _deleteCloudData,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _SettingsCard(
@@ -163,7 +270,7 @@ class ProfileScreen extends ConsumerWidget {
                   onDataTap: () => _showInfoSheet(
                     context,
                     'Verilerim',
-                    'Tüm profil, program ve beslenme verileri cihazda yerel olarak saklanır.',
+                    'Tüm profil, program ve beslenme verileri önce cihazda yerel olarak saklanır; açık rıza ile buluta eşitlenir.',
                   ),
                   onLicensesTap: () => showLicensePage(
                     context: context,
@@ -181,6 +288,100 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CloudSyncCard extends StatelessWidget {
+  const _CloudSyncCard({
+    required this.consentEnabled,
+    required this.isBusy,
+    required this.lastSyncText,
+    required this.statusMessage,
+    required this.onToggleConsent,
+    required this.onSyncNow,
+    required this.onDeleteCloud,
+  });
+
+  final bool consentEnabled;
+  final bool isBusy;
+  final String lastSyncText;
+  final String? statusMessage;
+  final ValueChanged<bool> onToggleConsent;
+  final VoidCallback onSyncNow;
+  final VoidCallback onDeleteCloud;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = context.textStyles;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.screen),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bulut Yedekleme', style: text.titleMedium),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Son senkron: $lastSyncText',
+                      style: text.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: consentEnabled,
+                onChanged: isBusy ? null : onToggleConsent,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Sağlık, ölçü ve antrenman verilerinin Firestore üzerinde saklanması için açık rıza gerekir. Yerel kullanım her zaman kesintisiz çalışır.',
+            style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          if (statusMessage != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              statusMessage!,
+              style: text.bodySmall?.copyWith(color: colors.primary),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: isBusy ? null : onSyncNow,
+                  child: Text(isBusy ? 'İşleniyor...' : 'Şimdi Senkronla'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              TextButton(
+                onPressed: isBusy ? null : onDeleteCloud,
+                child: Text(
+                  'Bulut Verisini Sil',
+                  style: text.labelLarge?.copyWith(color: colors.error),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

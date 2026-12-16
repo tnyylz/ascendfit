@@ -4,6 +4,7 @@ import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
 import 'package:ascendfit/core/utils/number_format.dart';
 import 'package:ascendfit/data/providers.dart';
+import 'package:ascendfit/features/sync/application/background_sync_controller.dart';
 import 'package:ascendfit/domain/models/food_models.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
 import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
@@ -38,6 +39,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     if (entry == null || !mounted) return;
     await ref.read(foodLogRepositoryProvider).add(entry);
     ref.invalidate(foodLogProvider);
+    ref.read(backgroundSyncControllerProvider).triggerIfConsented();
   }
 
   Future<void> _deleteEntry(FoodLogEntry entry) async {
@@ -45,6 +47,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     if (id == null) return;
     await ref.read(foodLogRepositoryProvider).delete(id);
     ref.invalidate(foodLogProvider);
+    ref.read(backgroundSyncControllerProvider).triggerIfConsented();
   }
 
   @override

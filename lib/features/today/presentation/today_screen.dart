@@ -1,17 +1,16 @@
-import 'package:ascendfit/features/progress/application/progress_providers.dart';
-import 'package:ascendfit/core/utils/number_format.dart';
-
 import 'dart:math' as math;
 
 import 'package:ascendfit/core/l10n/labels.dart';
 import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
+import 'package:ascendfit/core/utils/number_format.dart';
+import 'package:ascendfit/domain/models/food_models.dart';
 import 'package:ascendfit/domain/models/workout_program.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
+import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
+import 'package:ascendfit/features/progress/application/progress_providers.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:ascendfit/domain/models/food_models.dart';
-import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TodayScreen extends ConsumerWidget {
@@ -59,7 +58,7 @@ class TodayScreen extends ConsumerWidget {
         : null;
     final String dayTitle = (program != null && todayDay != null)
         ? programDayLabel(program, todayDay)
-        : 'Üst Vücut A';
+        : '\u00dcst V\u00fccut A';
     final List<ProgramExercise> exercises = todayDay?.exercises ?? const [];
 
     final measurements = ref.watch(measurementsProvider).value;
@@ -69,7 +68,7 @@ class TodayScreen extends ConsumerWidget {
         : setup?.profile.weightKg;
     final String lastWeightText = latestWeight != null
         ? 'Son: ${formatDecimal(latestWeight)} kg'
-        : '—';
+        : '\u2014';
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -89,46 +88,62 @@ class TodayScreen extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Bugün',
-                          style: text.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text('Günaydın', style: text.titleLarge),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                        border: Border.all(color: colors.outlineVariant),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.local_fire_department_rounded,
-                            size: 18,
-                            color: colors.secondary,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
                           Text(
-                            '5 günlük seri',
-                            style: text.labelSmall?.copyWith(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w600,
+                            'Bug\u00fcn',
+                            style: text.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'G\u00fcnayd\u0131n',
+                            style: text.titleLarge,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                          border: Border.all(color: colors.outlineVariant),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.local_fire_department_rounded,
+                              size: 18,
+                              color: colors.secondary,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                '5 g\u00fcnl\u00fck seri',
+                                style: text.labelSmall?.copyWith(
+                                  color: colors.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -147,11 +162,23 @@ class TodayScreen extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Günlük Beslenme', style: text.titleMedium),
-                          Text(
-                            '$remainingKcal kcal kaldı',
-                            style: text.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                          Expanded(
+                            child: Text(
+                              'G\u00fcnl\u00fck Beslenme',
+                              style: text.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Flexible(
+                            child: Text(
+                              '$remainingKcal kcal kald\u0131',
+                              style: text.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -194,21 +221,27 @@ class TodayScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Alınan kalori',
+                                  'Al\u0131nan kalori',
                                   style: text.bodySmall?.copyWith(
                                     color: colors.onSurfaceVariant,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
                                 Text(
                                   '$consumedKcal',
                                   style: text.headlineMedium,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                                 Text(
                                   '/ $targetKcal kcal hedef',
                                   style: text.bodySmall?.copyWith(
                                     color: colors.onSurfaceVariant,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
@@ -231,7 +264,7 @@ class TodayScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       _MacroBarRow(
-                        label: 'Yağ',
+                        label: 'Ya\u011f',
                         current: fatNow,
                         goal: fatGoal,
                         color: colors.tertiary,
@@ -254,19 +287,29 @@ class TodayScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Bugünün antrenmanı',
-                                style: text.labelMedium?.copyWith(
-                                  color: colors.primary,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Bug\u00fcn\u00fcn antrenman\u0131',
+                                  style: text.labelMedium?.copyWith(
+                                    color: colors.primary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(dayTitle, style: text.titleLarge),
-                            ],
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  dayTitle,
+                                  style: text.titleLarge,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: AppSpacing.sm),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.sm,
@@ -298,12 +341,17 @@ class TodayScreen extends ConsumerWidget {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  exerciseDisplayName(ex.exerciseId),
-                                  style: text.bodyLarge,
+                                Expanded(
+                                  child: Text(
+                                    exerciseDisplayName(ex.exerciseId),
+                                    style: text.bodyLarge,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
+                                const SizedBox(width: AppSpacing.sm),
                                 Text(
-                                  '${ex.sets}×${ex.repMin}',
+                                  '${ex.sets}\u00d7${ex.repMin}',
                                   style: text.bodySmall?.copyWith(
                                     color: colors.onSurfaceVariant,
                                     fontWeight: FontWeight.w500,
@@ -314,14 +362,17 @@ class TodayScreen extends ConsumerWidget {
                           );
                         })
                       else ...[
-                        const _SampleExerciseRow('Bench Press', '4×8'),
+                        const _SampleExerciseRow('Bench Press', '4\u00d78'),
                         const _SampleExerciseRow(
                           'Incline Dumbbell Press',
-                          '3×10',
+                          '3\u00d710',
                         ),
-                        const _SampleExerciseRow('Barbell Row', '4×8'),
-                        const _SampleExerciseRow('Lateral Raise', '3×15'),
-                        const _SampleExerciseRow('Triceps Pushdown', '3×12'),
+                        const _SampleExerciseRow('Barbell Row', '4\u00d78'),
+                        const _SampleExerciseRow('Lateral Raise', '3\u00d715'),
+                        const _SampleExerciseRow(
+                          'Triceps Pushdown',
+                          '3\u00d712',
+                        ),
                       ],
                       const SizedBox(height: AppSpacing.md),
                       SizedBox(
@@ -330,7 +381,7 @@ class TodayScreen extends ConsumerWidget {
                         child: FilledButton.icon(
                           onPressed: onStartWorkout,
                           icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text('Antrenmanı başlat'),
+                          label: const Text('Antrenman\u0131 ba\u015flat'),
                         ),
                       ),
                     ],
@@ -343,7 +394,7 @@ class TodayScreen extends ConsumerWidget {
                       child: _QuickActionCard(
                         icon: Icons.restaurant_rounded,
                         title: 'Yemek ekle',
-                        subtitle: 'Öğün kaydet',
+                        subtitle: '\u00d6\u011f\u00fcn kaydet',
                         onTap: onAddMealTap ?? () {},
                       ),
                     ),
@@ -382,7 +433,15 @@ class _SampleExerciseRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(name, style: text.bodyLarge),
+          Expanded(
+            child: Text(
+              name,
+              style: text.bodyLarge,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
           Text(
             setsReps,
             style: text.bodySmall?.copyWith(
@@ -420,25 +479,32 @@ class _MacroBarRow extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: AppSpacing.sm,
-                  height: AppSpacing.sm,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
+            Flexible(
+              child: Row(
+                children: [
+                  Container(
+                    width: AppSpacing.sm,
+                    height: AppSpacing.sm,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  label,
-                  style: text.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: text.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               '$current / $goal g',
               style: text.labelMedium?.copyWith(fontWeight: FontWeight.w500),
@@ -497,11 +563,15 @@ class _QuickActionCard extends StatelessWidget {
               Text(
                 title,
                 style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 subtitle,
                 style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
