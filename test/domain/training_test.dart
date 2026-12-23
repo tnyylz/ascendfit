@@ -3,6 +3,7 @@ import 'package:ascendfit/domain/models/workout_program.dart';
 import 'package:ascendfit/domain/physique/physique_goal.dart';
 import 'package:ascendfit/domain/training/exercise_catalog.dart';
 import 'package:ascendfit/domain/training/program_generator.dart';
+import 'package:ascendfit/domain/training/volume_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final gym = Equipment.values.toSet();
@@ -49,7 +50,10 @@ void main() {
     });
 
     test('rejects too short sessions', () {
-      expect(() => build(minutes: 10), throwsArgumentError);
+      expect(
+        () => build(minutes: VolumeRules.minSessionMinutes - 1),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -118,6 +122,21 @@ void main() {
         expect(p.warnings, isNot(contains(ProgramWarning.noExerciseAvailable)));
       }
     });
+
+    test('empty equipment set falls back to bodyweight exercises only', () {
+      final p = build(days: 4, equipment: const <Equipment>{});
+      final totalExercises = p.days.fold<int>(
+        0,
+        (sum, d) => sum + d.exercises.length,
+      );
+      expect(totalExercises, greaterThan(0));
+      for (final day in p.days) {
+        for (final e in day.exercises) {
+          final ex = ExerciseCatalog.byId[e.exerciseId]!;
+          expect(ex.equipment, Equipment.bodyweight);
+        }
+      }
+    });
   });
 
   group('Volume and physique', () {
@@ -158,6 +177,81 @@ void main() {
       };
       // days 0 and 2 are the two upper days
       expect(chestIds(p.days[0]), isNot(equals(chestIds(p.days[2]))));
+    });
+
+    test('produces unique volumeReducedForTime and sessionStillTooLong warnings', () {
+      final p = build(
+        days: 2,
+        level: ExperienceLevel.advanced,
+        minutes: VolumeRules.minSessionMinutes,
+      );
+      expect(
+        p.warnings.where((w) => w == ProgramWarning.volumeReducedForTime),
+        hasLength(1),
+      );
+      expect(
+        p.warnings.where((w) => w == ProgramWarning.sessionStillTooLong),
+        hasLength(1),
+      );
+    });
+  });
+
+  group('Exclusions and alternatives', () {
+    test('excludedExerciseIds are omitted from generated program', () {
+      final baseline = build(days: 4);
+      final firstId = baseline.days.first.exercises.first.exerciseId;
+
+      final updated = generateProgram(
+        daysPerWeek: 4,
+        experience: ExperienceLevel.intermediate,
+        physique: PhysiqueGoals.classic,
+        equipment: gym,
+        maxSessionMinutes: 75,
+        excludedExerciseIds: {firstId},
+      );
+
+      final allIds = {
+        for (final d in updated.days)
+          for (final e in d.exercises) e.exerciseId,
+      };
+      expect(allIds, isNot(contains(firstId)));
+    });
+
+    test('excluding all exercises for a muscle raises noExerciseAvailable', () {
+      final chestIds = {
+        for (final e in ExerciseCatalog.all)
+          if (e.primary == MuscleGroup.chest) e.id,
+      };
+      final p = generateProgram(
+        daysPerWeek: 4,
+        experience: ExperienceLevel.intermediate,
+        physique: PhysiqueGoals.classic,
+        equipment: gym,
+        maxSessionMinutes: 75,
+        excludedExerciseIds: chestIds,
+      );
+      expect(p.warnings, contains(ProgramWarning.noExerciseAvailable));
+    });
+
+    test('alternativeExercises returns compatible same-muscle swaps', () {
+      final bench = ExerciseCatalog.all.firstWhere(
+        (e) => e.primary == MuscleGroup.chest && e.equipment == Equipment.barbell,
+      );
+      final alts = alternativeExercises(
+        exerciseId: bench.id,
+        equipment: {Equipment.dumbbell},
+      );
+      expect(alts, isNotEmpty);
+      expect(alts.every((e) => e.id != bench.id), isTrue);
+      expect(alts.every((e) => e.primary == MuscleGroup.chest), isTrue);
+      expect(
+        alts.every(
+          (e) =>
+              e.equipment == Equipment.dumbbell ||
+              e.equipment == Equipment.bodyweight,
+        ),
+        isTrue,
+      );
     });
   });
 }

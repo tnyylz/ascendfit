@@ -6,9 +6,13 @@ import 'package:ascendfit/core/utils/number_format.dart';
 import 'package:ascendfit/data/providers.dart';
 import 'package:ascendfit/features/sync/application/background_sync_controller.dart';
 import 'package:ascendfit/domain/models/food_models.dart';
+import 'package:ascendfit/domain/models/nutrition_target.dart';
+import 'package:ascendfit/domain/nutrition/macro_calculator.dart';
+import 'package:ascendfit/domain/nutrition/safety_limits.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
 import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
 import 'package:ascendfit/features/nutrition/presentation/food_picker_sheet.dart';
+import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,21 +54,126 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     ref.read(backgroundSyncControllerProvider).triggerIfConsented();
   }
 
+  Future<void> _copyYesterdayMeal(MealType meal) async {
+    final repo = ref.read(foodLogRepositoryProvider);
+    final yesterday = _day.subtract(const Duration(days: 1));
+    final prevEntries = await repo.getForDay(yesterday);
+    final matching = [
+      for (final e in prevEntries)
+        if (e.meal == meal) e,
+    ];
+    if (matching.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dün bu öğünde kayıt bulunamadı.')),
+        );
+      }
+      return;
+    }
+    for (final e in matching) {
+      await repo.add(
+        FoodLogEntry(
+          loggedOn: _day,
+          meal: meal,
+          foodId: e.foodId,
+          name: e.name,
+          grams: e.grams,
+          kcal: e.kcal,
+          proteinG: e.proteinG,
+          carbsG: e.carbsG,
+          fatG: e.fatG,
+        ),
+      );
+    }
+    ref.invalidate(foodLogProvider);
+    ref.read(backgroundSyncControllerProvider).triggerIfConsented();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${matching.length} besin dünden kopyalandı.')),
+      );
+    }
+  }
+
+  Future<void> _editEntryGrams(FoodLogEntry entry) async {
+    if (entry.id == null || entry.grams <= 0) return;
+    final ctrl = TextEditingController(
+      text: ((entry.grams * 10).round() / 10).toString(),
+    );
+    final newGrams = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(entry.name),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Miktar (${AppStrings.gram})',
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final v = double.tryParse(ctrl.text.trim().replaceAll(',', '.'));
+              if (v != null && v > 0 && v <= 5000) {
+                Navigator.of(ctx).pop(v);
+              }
+            },
+            child: const Text('Güncelle'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (newGrams == null || !mounted) return;
+    final factor = newGrams / entry.grams;
+    await ref.read(foodLogRepositoryProvider).update(
+      FoodLogEntry(
+        id: entry.id,
+        loggedOn: entry.loggedOn,
+        meal: entry.meal,
+        foodId: entry.foodId,
+        name: entry.name,
+        grams: newGrams,
+        kcal: entry.kcal * factor,
+        proteinG: entry.proteinG * factor,
+        carbsG: entry.carbsG * factor,
+        fatG: entry.fatG * factor,
+      ),
+    );
+    ref.invalidate(foodLogProvider);
+    ref.read(backgroundSyncControllerProvider).triggerIfConsented();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = context.textStyles;
-    final target = ref.watch(latestTargetProvider).value;
+    final setup = ref.watch(setupProvider).value;
+    NutritionTarget? target = ref.watch(latestTargetProvider).value;
+    if (target == null && setup != null) {
+      try {
+        target = calculateNutritionTarget(setup.profile);
+      } on InvalidProfileException {
+        target = null;
+      }
+    }
     final entries =
         ref.watch(foodLogProvider(_day)).value ?? const <FoodLogEntry>[];
     final totals = MacroTotals.of(entries);
 
-    final int goalKcal = target?.kcal ?? 2800;
+    final int goalKcal = target?.kcal ?? 0;
     final int eatenKcal = totals.kcal.round();
-    final int remainingKcal = (goalKcal - eatenKcal).clamp(0, goalKcal);
-    final int proteinGoal = target?.proteinG ?? 170;
-    final int carbsGoal = target?.carbsG ?? 350;
-    final int fatGoal = target?.fatG ?? 80;
+    final int deltaKcal = goalKcal - eatenKcal;
+    final bool overKcal = goalKcal > 0 && deltaKcal < 0;
+    final int proteinGoal = target?.proteinG ?? 0;
+    final int carbsGoal = target?.carbsG ?? 0;
+    final int fatGoal = target?.fatG ?? 0;
+    final int waterMl = ref.watch(waterIntakeProvider(_day)).value ?? 0;
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -140,9 +249,13 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                AppStrings.remainingKcal,
+                                overKcal
+                                    ? 'Aşılan Kalori'
+                                    : AppStrings.remainingKcal,
                                 style: text.bodySmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
+                                  color: overKcal
+                                      ? colors.error
+                                      : colors.onSurfaceVariant,
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.xs),
@@ -151,9 +264,11 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
                                   Text(
-                                    formatThousands(remainingKcal),
+                                    formatThousands(deltaKcal.abs()),
                                     style: text.headlineMedium?.copyWith(
-                                      color: colors.primary,
+                                      color: overKcal
+                                          ? colors.error
+                                          : colors.primary,
                                     ),
                                   ),
                                   const SizedBox(width: AppSpacing.xs),
@@ -210,6 +325,48 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.water_drop_outlined,
+                        size: 20,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Su: $waterMl ml (${(waterMl / 250).round()} bardak)',
+                          style: text.bodyMedium,
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: '-250 ml',
+                        onPressed: waterMl <= 0
+                            ? null
+                            : () => adjustWaterIntake(ref, _day, -250),
+                        icon: const Icon(Icons.remove_rounded, size: 18),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: '+250 ml',
+                        onPressed: () => adjustWaterIntake(ref, _day, 250),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
                 for (final meal in MealType.values)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -220,6 +377,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
                           if (e.meal == meal) e,
                       ],
                       onAdd: () => _addFood(meal),
+                      onCopyYesterday: () => _copyYesterdayMeal(meal),
+                      onEdit: _editEntryGrams,
                       onDelete: _deleteEntry,
                     ),
                   ),
@@ -237,12 +396,16 @@ class _MealSection extends StatelessWidget {
     required this.meal,
     required this.entries,
     required this.onAdd,
+    required this.onCopyYesterday,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final MealType meal;
   final List<FoodLogEntry> entries;
   final VoidCallback onAdd;
+  final VoidCallback onCopyYesterday;
+  final ValueChanged<FoodLogEntry> onEdit;
   final ValueChanged<FoodLogEntry> onDelete;
 
   @override
@@ -251,6 +414,15 @@ class _MealSection extends StatelessWidget {
     final text = context.textStyles;
     final sectionKcal = entries
         .fold<double>(0, (sum, e) => sum + e.kcal)
+        .round();
+    final sectionP = entries
+        .fold<double>(0, (sum, e) => sum + e.proteinG)
+        .round();
+    final sectionC = entries
+        .fold<double>(0, (sum, e) => sum + e.carbsG)
+        .round();
+    final sectionF = entries
+        .fold<double>(0, (sum, e) => sum + e.fatG)
         .round();
 
     return Container(
@@ -266,22 +438,46 @@ class _MealSection extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(mealLabel(meal), style: text.titleMedium),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          '$sectionKcal ${AppStrings.kcal}',
+                          style: text.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (entries.isNotEmpty)
+                      Text(
+                        '${sectionP}P · ${sectionC}K · ${sectionF}Y',
+                        style: text.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               Row(
                 children: [
-                  Text(mealLabel(meal), style: text.titleMedium),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    '$sectionKcal ${AppStrings.kcal}',
-                    style: text.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Dünden kopyala',
+                    onPressed: onCopyYesterday,
+                    icon: const Icon(Icons.copy_all_rounded, size: 18),
+                  ),
+                  TextButton.icon(
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text(AppStrings.addAction),
                   ),
                 ],
-              ),
-              TextButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text(AppStrings.addAction),
               ),
             ],
           ),
@@ -300,17 +496,21 @@ class _MealSection extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(e.name, style: text.bodyMedium),
-                          Text(
-                            '${formatDecimal((e.grams * 10).round() / 10)} ${AppStrings.gram}',
-                            style: text.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                      child: InkWell(
+                        onTap: () => onEdit(e),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(e.name, style: text.bodyMedium),
+                            Text(
+                              '${formatDecimal((e.grams * 10).round() / 10)} ${AppStrings.gram} · dokunup düzenle',
+                              style: text.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     Text(

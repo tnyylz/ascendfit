@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+﻿import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/models/food_models.dart';
@@ -76,6 +76,17 @@ class CustomFoodRepository {
       fat100,
       cleanServingLabel,
       cleanServingGrams,
+    );
+  }
+
+  Future<void> delete(String id) async {
+    final now = _now();
+    await (_db.update(_db.customFoods)..where((t) => t.id.equals(id))).write(
+      CustomFoodsCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+        syncState: const Value('pending'),
+      ),
     );
   }
 }

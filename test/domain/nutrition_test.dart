@@ -90,7 +90,52 @@ void main() {
       );
       final t = calculateNutritionTarget(p);
       expect(t.kcal, 1200);
-      expect(t.warnings, contains(NutritionWarning.calorieFloorApplied));
+      expect(
+        t.warnings.where((w) => w == NutritionWarning.calorieFloorApplied),
+        hasLength(1),
+      );
+    });
+
+    test('erkek için 1500 kcal tabanı uygulanır ve uyarı tekildir', () {
+      const p = UserProfile(
+        sex: Sex.male,
+        age: 55,
+        heightCm: 170,
+        weightKg: 60,
+        activityLevel: ActivityLevel.sedentary,
+        goal: Goal.loseFat,
+      );
+      final t = calculateNutritionTarget(p);
+      expect(t.kcal, 1500);
+      expect(
+        t.warnings.where((w) => w == NutritionWarning.calorieFloorApplied),
+        hasLength(1),
+      );
+    });
+
+    test('kalan kalori <= 0 olduğunda karbonhidrat 0 olur ve carbsTooLow tekildir', () {
+      const p = UserProfile(
+        sex: Sex.male,
+        age: 45,
+        heightCm: 175,
+        weightKg: 140,
+        activityLevel: ActivityLevel.sedentary,
+        goal: Goal.loseFat,
+      );
+      final t = calculateNutritionTarget(p);
+      expect(t.carbsG, 0);
+      expect(
+        t.warnings.where((w) => w == NutritionWarning.carbsTooLow),
+        hasLength(1),
+      );
+    });
+
+    test('tüm hedeflerde makro kalorileri yuvarlama toleransı içinde', () {
+      for (final goal in Goal.values) {
+        final t = calculateNutritionTarget(emre(goal: goal));
+        final sum = t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9;
+        expect((sum - t.kcal).abs(), lessThanOrEqualTo(5));
+      }
     });
 
     test('18 yaş altına plan üretilmez', () {

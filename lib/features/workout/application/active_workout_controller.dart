@@ -1,4 +1,4 @@
-import 'package:ascendfit/domain/models/training_enums.dart';
+﻿import 'package:ascendfit/domain/models/training_enums.dart';
 import 'package:ascendfit/domain/models/workout_log.dart';
 import 'package:ascendfit/domain/models/workout_program.dart';
 import 'package:ascendfit/domain/repositories/workout_repository.dart';
@@ -9,12 +9,12 @@ import 'package:flutter/foundation.dart';
 /// State and logic of one running workout. The screen only listens to it.
 class ActiveWorkoutController extends ChangeNotifier {
   ActiveWorkoutController({
-    required WorkoutRepository repository,
+    required this.repository,
     required this.day,
     this.resumeSessionId,
-  }) : _repository = repository;
+  });
 
-  final WorkoutRepository _repository;
+  final WorkoutRepository repository;
   final ProgramDay day;
   final String? resumeSessionId;
 
@@ -24,10 +24,11 @@ class ActiveWorkoutController extends ChangeNotifier {
   DateTime startedAt = DateTime.now();
   int currentIndex = 0;
 
+  late final List<ProgramExercise> _exercises = List.of(day.exercises);
   final Map<String, List<LoggedSet>> _logged = {};
   final Map<String, List<LoggedSet>> _previous = {};
 
-  List<ProgramExercise> get exercises => day.exercises;
+  List<ProgramExercise> get exercises => _exercises;
   ProgramExercise get current => exercises[currentIndex];
   bool get isLastExercise => currentIndex >= exercises.length - 1;
 
@@ -66,13 +67,13 @@ class ActiveWorkoutController extends ChangeNotifier {
     try {
       final resumeId = resumeSessionId;
       if (resumeId != null) {
-        final session = await _repository.getSession(resumeId);
+        final session = await repository.getSession(resumeId);
         if (session != null && !session.isFinished) sessionId = session.id;
       }
-      sessionId ??= await _repository.startSession(dayIndex: day.index);
+      sessionId ??= await repository.startSession(dayIndex: day.index);
       await _reload();
       for (final e in exercises) {
-        _previous[e.exerciseId] = await _repository.getLastPerformance(
+        _previous[e.exerciseId] = await repository.getLastPerformance(
           e.exerciseId,
         );
       }
@@ -90,7 +91,7 @@ class ActiveWorkoutController extends ChangeNotifier {
   Future<void> _reload() async {
     final id = sessionId;
     if (id == null) return;
-    final session = await _repository.getSession(id);
+    final session = await repository.getSession(id);
     if (session == null) return;
     startedAt = session.startedAt;
     _logged.clear();
@@ -100,23 +101,75 @@ class ActiveWorkoutController extends ChangeNotifier {
     for (final list in _logged.values) {
       list.sort((a, b) => a.setNo.compareTo(b.setNo));
     }
+
+    // Reconcile any in-session exercise swaps from logged sets when resuming.
+    final knownIds = {for (final e in _exercises) e.exerciseId};
+    for (final loggedId in _logged.keys) {
+      if (knownIds.contains(loggedId)) continue;
+      final muscle = ExerciseCatalog.byId[loggedId]?.primary;
+      if (muscle == null) continue;
+      final swapIdx = _exercises.indexWhere(
+        (e) => e.muscle == muscle && !_logged.containsKey(e.exerciseId),
+      );
+      if (swapIdx != -1) {
+        final old = _exercises[swapIdx];
+        _exercises[swapIdx] = ProgramExercise(
+          exerciseId: loggedId,
+          muscle: old.muscle,
+          isCompound: old.isCompound,
+          sets: old.sets,
+          repMin: old.repMin,
+          repMax: old.repMax,
+          restSeconds: old.restSeconds,
+          targetRir: old.targetRir,
+        );
+        knownIds.add(loggedId);
+      }
+    }
   }
 
-  Future<void> logSet({required double weightKg, required int reps}) async {
+  Future<void> logSet({
+    required double weightKg,
+    required int reps,
+    int? rir,
+  }) async {
     final id = sessionId;
     if (id == null) return;
     final e = current;
-    await _repository.logSet(
+    await repository.logSet(
       id,
       LoggedSet(
         exerciseId: e.exerciseId,
         setNo: setsFor(e.exerciseId).length + 1,
         weightKg: weightKg,
         reps: reps,
+        rir: rir,
         completedAt: DateTime.now(),
       ),
     );
     await _reload();
+    notifyListeners();
+  }
+
+  /// Swaps the current exercise in this session to [newExerciseId] and loads
+  /// its previous performance history.
+  Future<void> replaceCurrentExercise(String newExerciseId) async {
+    if (_exercises.isEmpty) return;
+    final cur = current;
+    if (cur.exerciseId == newExerciseId) return;
+    _exercises[currentIndex] = ProgramExercise(
+      exerciseId: newExerciseId,
+      muscle: cur.muscle,
+      isCompound: cur.isCompound,
+      sets: cur.sets,
+      repMin: cur.repMin,
+      repMax: cur.repMax,
+      restSeconds: cur.restSeconds,
+      targetRir: cur.targetRir,
+    );
+    _previous[newExerciseId] ??= await repository.getLastPerformance(
+      newExerciseId,
+    );
     notifyListeners();
   }
 
@@ -125,7 +178,7 @@ class ActiveWorkoutController extends ChangeNotifier {
     if (sets.isEmpty) return;
     final id = sets.last.id;
     if (id == null) return;
-    await _repository.deleteSet(id);
+    await repository.deleteSet(id);
     await _reload();
     notifyListeners();
   }
@@ -138,11 +191,11 @@ class ActiveWorkoutController extends ChangeNotifier {
 
   Future<void> finish() async {
     final id = sessionId;
-    if (id != null) await _repository.finishSession(id);
+    if (id != null) await repository.finishSession(id);
   }
 
   Future<void> discard() async {
     final id = sessionId;
-    if (id != null) await _repository.discardSession(id);
+    if (id != null) await repository.discardSession(id);
   }
 }

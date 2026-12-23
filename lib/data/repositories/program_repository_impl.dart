@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/models/enum_parsing.dart';
 import '../../domain/models/training_enums.dart';
 import '../../domain/models/workout_program.dart';
 import '../../domain/repositories/program_repository.dart';
@@ -145,7 +146,7 @@ class ProgramRepositoryImpl implements ProgramRepository {
     final warnings = programRow.warnings
         .split(',')
         .where((s) => s.isNotEmpty)
-        .map((s) => ProgramWarning.values.byName(s))
+        .map((s) => tryEnumByName(ProgramWarning.values, s)).whereType<ProgramWarning>()
         .toList();
 
     return WorkoutProgram(

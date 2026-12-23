@@ -1,17 +1,25 @@
-import '../models/workout_log.dart';
+﻿import '../models/workout_log.dart';
 
 abstract class WorkoutRepository {
   /// Starts a session and returns its id. [dayIndex] links it to a day of the
-  /// active program.
-  Future<String> startSession({int? dayIndex});
+  /// active program. If an active session already exists and [reuseActive] is
+  /// true, returns the existing active session id instead of creating a duplicate.
+  Future<String> startSession({int? dayIndex, bool reuseActive = true});
 
-  Future<void> logSet(String sessionId, LoggedSet set);
+  /// Logs a set and returns its generated id.
+  Future<String> logSet(String sessionId, LoggedSet set);
+
+  /// Updates an existing set's values and marks it pending for sync.
+  Future<void> updateSet(String setId, LoggedSet updated);
 
   Future<void> deleteSet(String setId);
 
   Future<void> finishSession(String sessionId);
 
-  /// Cancels a session: the session and its sets are hidden.
+  /// Reopens a previously finished session so sets can still be edited.
+  Future<void> reopenSession(String sessionId);
+
+  /// Cancels a session: the session and its sets are soft-deleted.
   Future<void> discardSession(String sessionId);
 
   Future<WorkoutSession?> getSession(String sessionId);

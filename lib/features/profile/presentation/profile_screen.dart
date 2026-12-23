@@ -4,17 +4,24 @@ import 'package:ascendfit/core/l10n/labels.dart';
 import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
 import 'package:ascendfit/core/theme/theme_mode_provider.dart';
+import 'package:ascendfit/data/backup/local_backup_service.dart';
 import 'package:ascendfit/data/providers.dart';
 import 'package:ascendfit/domain/models/enums.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
+import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
 import 'package:ascendfit/features/onboarding/application/onboarding_controller.dart';
+import 'package:ascendfit/features/progress/application/progress_providers.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
+import 'package:ascendfit/features/sync/application/auth_account_controller.dart';
 import 'package:ascendfit/features/sync/application/sync_providers.dart';
 import 'package:ascendfit/features/sync/domain/cloud_sync_models.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'edit_setup_sheet.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key, this.onGoalTap});
@@ -48,6 +55,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await ref.read(appDatabaseProvider).clearAllData();
     ref.invalidate(latestTargetProvider);
     ref.invalidate(activeProgramProvider);
+    ref.invalidate(measurementsProvider);
+    ref.invalidate(recentWorkoutSessionsProvider);
+    ref.invalidate(foodLogProvider);
     ref.invalidate(onboardingControllerProvider);
     ref.invalidate(setupProvider);
     await ref.read(setupProvider.future);
@@ -125,6 +135,368 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         setState(() => _isSyncing = false);
       }
     }
+  }
+
+  Future<void> _signOutAccount() async {
+    if (_isSyncing) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hesaptan Çıkış'),
+        content: const Text(
+          'Başka bir hesaba geçecekseniz cihazdaki yerel verileri temizlemeniz önerilir; aksi halde mevcut veriler yeni hesapla karışabilir.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('cancel'),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('keep'),
+            child: const Text('Sadece Çıkış Yap'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('clear'),
+            child: const Text('Çıkış ve Yerel Veriyi Temizle'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || choice == 'cancel' || !mounted) return;
+
+    setState(() {
+      _isSyncing = true;
+      _statusMessage = null;
+    });
+    try {
+      await ref.read(authAccountControllerProvider).signOut();
+      if (choice == 'clear') {
+        await ref.read(cloudSyncConsentProvider.notifier).setConsentEnabled(false);
+        await ref.read(appDatabaseProvider).clearAllData();
+        ref.invalidate(latestTargetProvider);
+        ref.invalidate(activeProgramProvider);
+        ref.invalidate(measurementsProvider);
+        ref.invalidate(recentWorkoutSessionsProvider);
+        ref.invalidate(foodLogProvider);
+        ref.invalidate(onboardingControllerProvider);
+        ref.invalidate(setupProvider);
+      }
+      if (mounted) {
+        setState(() => _statusMessage = 'Hesaptan çıkış yapıldı.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _statusMessage = 'Çıkış hatası: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
+      }
+    }
+  }
+
+  Future<void> _openAuthSheet(BuildContext context) async {
+    final emailCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    var isLoginMode = false;
+    var isSubmitting = false;
+    String? errorText;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            Future<void> submit() async {
+              final email = emailCtrl.text.trim();
+              final pass = passCtrl.text;
+              if (email.isEmpty || !email.contains('@')) {
+                setModalState(() => errorText = 'Geçerli bir e-posta gir.');
+                return;
+              }
+              if (pass.length < 6) {
+                setModalState(
+                  () => errorText = 'Şifre en az 6 karakter olmalı.',
+                );
+                return;
+              }
+              setModalState(() {
+                isSubmitting = true;
+                errorText = null;
+              });
+              try {
+                final ctrl = ref.read(authAccountControllerProvider);
+                final user = isLoginMode
+                    ? await ctrl.signInWithEmail(email: email, password: pass)
+                    : await ctrl.registerOrLinkEmail(
+                        email: email,
+                        password: pass,
+                      );
+                var restored = false;
+                if (isLoginMode) {
+                  restored = await ref
+                      .read(firestoreCloudSyncServiceProvider)
+                      .restoreFromCloud(userId: user.uid);
+                  if (restored) {
+                    ref.invalidate(latestTargetProvider);
+                    ref.invalidate(activeProgramProvider);
+                    ref.invalidate(setupProvider);
+                  }
+                }
+                if (!mounted) return;
+                setState(() {
+                  _statusMessage = isLoginMode
+                      ? (restored
+                            ? 'Giriş yapıldı ve bulut verileri geri yüklendi: ${user.email ?? user.uid}'
+                            : 'Giriş yapıldı: ${user.email ?? user.uid}')
+                      : 'Hesap bağlandı: ${user.email ?? user.uid}';
+                });
+                if (ctx.mounted) Navigator.of(ctx).pop();
+              } on FirebaseAuthException catch (e) {
+                setModalState(() {
+                  isSubmitting = false;
+                  errorText =
+                      e.message ?? 'Kimlik doğrulama hatası (${e.code}).';
+                });
+              } catch (e) {
+                setModalState(() {
+                  isSubmitting = false;
+                  errorText = '$e';
+                });
+              }
+            }
+
+            final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+            final text = Theme.of(ctx).textTheme;
+            final colors = Theme.of(ctx).colorScheme;
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.screen,
+                  AppSpacing.sm,
+                  AppSpacing.screen,
+                  bottomInset + AppSpacing.lg,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      isLoginMode ? 'Hesaba Giriş Yap' : 'Hesap Aç / Bağla',
+                      style: text.titleMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      isLoginMode ? 'Mevcut hesabınla oturum aç.' : 'İsteğe bağlıdır. Mevcut yerel/anonim verilerin korunur.',
+                      style: text.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextField(
+                      controller: emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(labelText: 'E-posta'),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextField(
+                      controller: passCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Şifre (en az 6 karakter)',
+                      ),
+                    ),
+                    if (errorText != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        errorText!,
+                        style: text.bodySmall?.copyWith(color: colors.error),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton(
+                      onPressed: isSubmitting ? null : submit,
+                      child: Text(
+                        isSubmitting
+                            ? 'İşleniyor...'
+                            : (isLoginMode
+                                  ? 'Giriş Yap'
+                                  : 'Hesabı Oluştur ve Bağla'),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: isSubmitting
+                          ? null
+                          : () => setModalState(() {
+                              isLoginMode = !isLoginMode;
+                              errorText = null;
+                            }),
+                      child: Text(
+                        isLoginMode
+                            ? 'Henüz hesabın yok mu? Hesap aç'
+                            : 'Zaten hesabın var mı? Giriş yap',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    emailCtrl.dispose();
+    passCtrl.dispose();
+  }
+
+  Future<void> _openBackupSheet(BuildContext context) async {
+    final backupCtrl = TextEditingController();
+    String? feedback;
+    var busy = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final text = Theme.of(ctx).textTheme;
+            final colors = Theme.of(ctx).colorScheme;
+            final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+
+            Future<void> exportBackup() async {
+              setModalState(() {
+                busy = true;
+                feedback = null;
+              });
+              try {
+                final service = LocalBackupService(
+                  ref.read(appDatabaseProvider),
+                );
+                final json = await service.exportJson();
+                await Clipboard.setData(ClipboardData(text: json));
+                setModalState(() {
+                  backupCtrl.text = json;
+                  feedback = 'JSON yedek oluşturuldu ve panoya kopyalandı.';
+                });
+              } catch (e) {
+                setModalState(() => feedback = 'Dışa aktarma hatası: $e');
+              } finally {
+                setModalState(() => busy = false);
+              }
+            }
+
+            Future<void> importBackup(BackupRestoreMode mode) async {
+              final raw = backupCtrl.text.trim();
+              if (raw.isEmpty) {
+                setModalState(() => feedback = 'Önce JSON yedeği yapıştırın.');
+                return;
+              }
+              setModalState(() {
+                busy = true;
+                feedback = null;
+              });
+              try {
+                final service = LocalBackupService(
+                  ref.read(appDatabaseProvider),
+                );
+                final summary = await service.restoreJson(raw, mode: mode);
+                ref.invalidate(setupProvider);
+                ref.invalidate(latestTargetProvider);
+                ref.invalidate(activeProgramProvider);
+                ref.invalidate(measurementsProvider);
+                ref.invalidate(recentWorkoutSessionsProvider);
+                setModalState(() {
+                  feedback = '${summary.totalRecords} kayıt geri yüklendi.';
+                });
+              } on BackupFormatException catch (e) {
+                setModalState(() => feedback = 'Geçersiz yedek: ${e.message}');
+              } catch (e) {
+                setModalState(() => feedback = 'Geri yükleme hatası: $e');
+              } finally {
+                setModalState(() => busy = false);
+              }
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.screen,
+                  AppSpacing.sm,
+                  AppSpacing.screen,
+                  bottomInset + AppSpacing.lg,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Verilerim ve JSON Yedekleme', style: text.titleMedium),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Tüm verilerini JSON olarak dışa aktarabilir veya yapıştırdığın yedekten geri yükleyebilirsin.',
+                      style: text.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    FilledButton.icon(
+                      onPressed: busy ? null : exportBackup,
+                      icon: const Icon(Icons.download_rounded),
+                      label: const Text('JSON Yedek Oluştur ve Kopyala'),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextField(
+                      controller: backupCtrl,
+                      maxLines: 4,
+                      decoration: const InputDecoration(
+                        labelText: 'JSON Yedek Metni',
+                        hintText: '{"schemaVersion": 1, ...}',
+                      ),
+                    ),
+                    if (feedback != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        feedback!,
+                        style: text.bodySmall?.copyWith(color: colors.primary),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: busy
+                                ? null
+                                : () => importBackup(BackupRestoreMode.merge),
+                            child: const Text('Birleştir'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: busy
+                                ? null
+                                : () => importBackup(BackupRestoreMode.replace),
+                            child: const Text('Üzerine Yaz'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    backupCtrl.dispose();
   }
 
   void _showInfoSheet(BuildContext context, String title, String message) {
@@ -233,11 +605,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   targetSummary: targetSummary,
                   onTap:
                       widget.onGoalTap ??
-                      () => _showInfoSheet(
-                        context,
-                        'Hedefim',
-                        '$goalTitle — $targetSummary',
-                      ),
+                      (setup != null
+                          ? () async {
+                              final updated = await showEditSetupSheet(
+                                context,
+                                ref,
+                                setup,
+                              );
+                              if (updated && mounted) {
+                                setState(() {
+                                  _statusMessage =
+                                      'Hedef ve haftalık program güncellendi.';
+                                });
+                              }
+                            }
+                          : () => _showInfoSheet(
+                              context,
+                              'Hedefim',
+                              '$goalTitle — $targetSummary',
+                            )),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.md),
+                _AccountCard(
+                  user: ref.watch(authStateProvider).value,
+                  isBusy: _isSyncing,
+                  onOpenAuthSheet: () => _openAuthSheet(context),
+                  onSignOut: _signOutAccount,
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _CloudSyncCard(
@@ -267,11 +661,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     'Bildirimler',
                     'Hatırlatıcı ayarları yakında eklenecek.',
                   ),
-                  onDataTap: () => _showInfoSheet(
-                    context,
-                    'Verilerim',
-                    'Tüm profil, program ve beslenme verileri önce cihazda yerel olarak saklanır; açık rıza ile buluta eşitlenir.',
-                  ),
+                  onDataTap: () => _openBackupSheet(context),
                   onLicensesTap: () => showLicensePage(
                     context: context,
                     applicationName: AppStrings.appName,
@@ -288,6 +678,72 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({
+    required this.user,
+    required this.isBusy,
+    required this.onOpenAuthSheet,
+    required this.onSignOut,
+  });
+
+  final User? user;
+  final bool isBusy;
+  final VoidCallback onOpenAuthSheet;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = context.textStyles;
+    final isSignedInPermanent = user != null && !user!.isAnonymous;
+    final statusLabel = isSignedInPermanent
+        ? (user!.email ?? 'Bağlı Hesap')
+        : (user?.isAnonymous == true
+              ? 'Misafir / Anonim Oturum'
+              : 'Hesap Açılmadı (İsteğe Bağlı)');
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.screen),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Hesap', style: text.titleMedium),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            statusLabel,
+            style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: isBusy ? null : onOpenAuthSheet,
+                  child: Text(
+                    isSignedInPermanent ? 'Hesap Değiştir' : 'Hesap Aç / Giriş',
+                  ),
+                ),
+              ),
+              if (user != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                TextButton(
+                  onPressed: isBusy ? null : onSignOut,
+                  child: const Text('Çıkış'),
+                ),
+              ],
+            ],
+          ),
+        ],
       ),
     );
   }

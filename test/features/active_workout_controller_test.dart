@@ -55,12 +55,39 @@ void main() {
     await c.init();
     final id = c.current.exerciseId;
 
-    await c.logSet(weightKg: 60, reps: 8);
-    await c.logSet(weightKg: 60, reps: 7);
+    await c.logSet(weightKg: 60, reps: 8, rir: 2);
+    await c.logSet(weightKg: 60, reps: 7, rir: 1);
 
     expect(c.setsFor(id).map((s) => s.setNo), [1, 2]);
+    expect(c.setsFor(id).map((s) => s.rir), [2, 1]);
     expect(c.totalSets, 2);
     expect(c.volumeKg, 60 * 8 + 60 * 7);
+  });
+
+  test('replaceCurrentExercise swaps exercise without losing session', () async {
+    final c = make();
+    await c.init();
+    final oldId = c.current.exerciseId;
+    await c.replaceCurrentExercise('dumbbell_bench_press');
+
+    expect(c.current.exerciseId, 'dumbbell_bench_press');
+    expect(c.current.exerciseId, isNot(oldId));
+  });
+
+  test('resuming reconciles swapped exercise from logged sets', () async {
+    final c1 = make();
+    await c1.init();
+    final altId = alternativeExercises(
+      exerciseId: c1.current.exerciseId,
+      equipment: Equipment.values.toSet(),
+    ).first.id;
+    await c1.replaceCurrentExercise(altId);
+    await c1.logSet(weightKg: 30, reps: 10);
+
+    final c2 = make(resume: c1.sessionId);
+    await c2.init();
+    expect(c2.exercises.first.exerciseId, altId);
+    expect(c2.setsFor(altId), hasLength(1));
   });
 
   test('undo removes the last set', () async {

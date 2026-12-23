@@ -20,4 +20,20 @@ void main() {
     expect(() => weekdaysFor(1), throwsArgumentError);
     expect(() => weekdaysFor(7), throwsArgumentError);
   });
+
+  group('nextProgramDayIndex', () {
+    test('defaults to 0 when no finished day or out of range', () {
+      expect(nextProgramDayIndex(dayCount: 4), 0);
+      expect(nextProgramDayIndex(dayCount: 4, lastFinishedDayIndex: -1), 0);
+      expect(nextProgramDayIndex(dayCount: 4, lastFinishedDayIndex: 4), 0);
+      expect(nextProgramDayIndex(dayCount: 0, lastFinishedDayIndex: 1), 0);
+    });
+
+    test('advances sequentially and wraps around at end of split', () {
+      expect(nextProgramDayIndex(dayCount: 4, lastFinishedDayIndex: 0), 1);
+      expect(nextProgramDayIndex(dayCount: 4, lastFinishedDayIndex: 1), 2);
+      expect(nextProgramDayIndex(dayCount: 4, lastFinishedDayIndex: 2), 3);
+      expect(nextProgramDayIndex(dayCount: 4, lastFinishedDayIndex: 3), 0);
+    });
+  });
 }

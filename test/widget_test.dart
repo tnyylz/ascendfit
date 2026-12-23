@@ -1,3 +1,4 @@
+import 'package:ascendfit/data/local/app_database.dart';
 import 'package:ascendfit/domain/repositories/measurement_repository.dart';
 import 'package:ascendfit/domain/models/body_measurement.dart';
 import 'package:ascendfit/core/widgets/app_bottom_nav.dart';
@@ -10,6 +11,7 @@ import 'package:ascendfit/domain/models/workout_program.dart';
 import 'package:ascendfit/domain/repositories/nutrition_repository.dart';
 import 'package:ascendfit/domain/repositories/profile_repository.dart';
 import 'package:ascendfit/domain/repositories/program_repository.dart';
+import 'package:drift/native.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,6 +70,8 @@ void main() {
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
 
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
     final profiles = FakeProfileRepository();
     final nutrition = FakeNutritionRepository();
     final programs = FakeProgramRepository();
@@ -76,6 +80,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          appDatabaseProvider.overrideWithValue(db),
           profileRepositoryProvider.overrideWithValue(profiles),
           nutritionRepositoryProvider.overrideWithValue(nutrition),
           programRepositoryProvider.overrideWithValue(programs),
@@ -134,6 +139,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
 
     // Run onboarding once to get realistic saved data.
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
     final profiles = FakeProfileRepository();
     final nutrition = FakeNutritionRepository();
     final programs = FakeProgramRepository();
@@ -141,6 +148,7 @@ void main() {
 
     Widget app() => ProviderScope(
       overrides: [
+        appDatabaseProvider.overrideWithValue(db),
         profileRepositoryProvider.overrideWithValue(profiles),
         nutritionRepositoryProvider.overrideWithValue(nutrition),
         programRepositoryProvider.overrideWithValue(programs),

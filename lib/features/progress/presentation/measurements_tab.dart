@@ -9,7 +9,12 @@ import 'package:ascendfit/core/widgets/notice_card.dart';
 import 'package:ascendfit/data/providers.dart';
 import 'package:ascendfit/features/sync/application/background_sync_controller.dart';
 import 'package:ascendfit/domain/models/body_measurement.dart';
+import 'package:ascendfit/domain/models/user_profile.dart';
+import 'package:ascendfit/domain/models/user_setup.dart';
+import 'package:ascendfit/domain/nutrition/macro_calculator.dart';
 import 'package:ascendfit/domain/nutrition/safety_limits.dart';
+import 'package:ascendfit/domain/nutrition/weight_trend_evaluator.dart';
+import 'package:ascendfit/features/home/application/home_providers.dart';
 import 'package:ascendfit/features/progress/application/progress_providers.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +37,54 @@ List<double> _values(
     for (final m in list)
       if (pick(m) != null) pick(m)!,
   ];
+}
+
+String _trendMessage(WeightTrendEvaluation trend) {
+  final recent = formatOneDecimal(trend.recentWeekAvgKg ?? 0);
+  return switch (trend.status) {
+    WeightTrendStatus.oppositeDirection =>
+      'Son 7 günlük ortalaman ($recent kg) hedefinle ters yönde ilerliyor. Kalori hedefini güncellemen önerilir.',
+    WeightTrendStatus.tooSlow =>
+      'Kilo değişimin yavaşladı (son 7 gün ortalaması $recent kg). Kalori hedefini güncellemek ister misin?',
+    WeightTrendStatus.tooFast =>
+      'Kilo değişimin hedeflenenden hızlı ilerliyor (son 7 gün ortalaması $recent kg). Kalori hedefini dengeleyebilirsin.',
+    _ =>
+      'Güncel kilon ($recent kg) başlangıca göre ≥ 2 kg değişti. Kalori hedefini yeni kilona göre güncelleyebilirsin.',
+  };
+}
+
+Future<void> _applyWeightTrend(
+  BuildContext context,
+  WidgetRef ref,
+  UserSetup setup,
+  WeightTrendEvaluation trend,
+) async {
+  final nextWeight = ((trend.recentWeekAvgKg! * 10).round() / 10).clamp(
+    SafetyLimits.minWeightKg,
+    SafetyLimits.maxWeightKg,
+  );
+  final p = setup.profile;
+  final updatedProfile = UserProfile(
+    sex: p.sex,
+    age: p.age,
+    heightCm: p.heightCm,
+    weightKg: nextWeight,
+    bodyFatPct: p.bodyFatPct,
+    activityLevel: p.activityLevel,
+    goal: p.goal,
+  );
+  final target = calculateNutritionTarget(updatedProfile);
+  await ref
+      .read(profileRepositoryProvider)
+      .saveSetup(UserSetup(profile: updatedProfile, training: setup.training));
+  await ref.read(nutritionRepositoryProvider).saveTarget(target);
+  ref.invalidate(setupProvider);
+  ref.invalidate(latestTargetProvider);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Günlük hedef ${target.kcal} kcal olarak güncellendi.')),
+    );
+  }
 }
 
 /// Content of the "Measurements" category of the progress screen.
@@ -62,10 +115,18 @@ class MeasurementsTab extends ConsumerWidget {
     final text = context.textStyles;
     final list =
         ref.watch(measurementsProvider).value ?? const <BodyMeasurement>[];
-    final profileWeight = ref.watch(setupProvider).value?.profile.weightKg;
+    final setup = ref.watch(setupProvider).value;
+    final profileWeight = setup?.profile.weightKg;
     final initialWeight = list.isNotEmpty
         ? list.last.weightKg
         : (profileWeight ?? 70.0);
+    final trend = setup == null
+        ? null
+        : evaluateWeightTrend(
+            goal: setup.profile.goal,
+            baselineWeightKg: setup.profile.weightKg,
+            measurements: list,
+          );
 
     final tiles = <(String, List<double>, String)>[
       (
@@ -124,6 +185,24 @@ class MeasurementsTab extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
+        if (setup != null &&
+            trend != null &&
+            trend.shouldSuggestRecalculation &&
+            trend.recentWeekAvgKg != null) ...[
+          NoticeCard(
+            tone: NoticeTone.warning,
+            text: _trendMessage(trend),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => _applyWeightTrend(context, ref, setup, trend),
+              child: const Text('Kalori Hedefini Güncelle'),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         PrimaryButton(
           label: AppStrings.addMeasurement,
           onPressed: () => _add(context, ref, initialWeight),

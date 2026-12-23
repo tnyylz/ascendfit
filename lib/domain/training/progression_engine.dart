@@ -69,6 +69,14 @@ SetSuggestion suggestNextSet({
   final step = ProgressionRules.increment(equipment);
   double snap(double w) => (w / step).round() * step;
 
+  final rirValues = [
+    for (final s in work)
+      if (s.rir != null) s.rir!,
+  ];
+  final double? avgRir = rirValues.isEmpty
+      ? null
+      : rirValues.reduce((a, b) => a + b) / rirValues.length;
+
   if (minReps >= repMax) {
     final snapped = snap(top + step);
     return SetSuggestion(
@@ -79,6 +87,15 @@ SetSuggestion suggestNextSet({
   }
 
   if (minReps >= repMin) {
+    // If the user hit RIR 0 (failure) while targetRir >= 2, hold reps steady
+    // to consolidate form and recovery before pushing higher.
+    if (avgRir != null && avgRir <= 0.5 && prescription.targetRir >= 2) {
+      return SetSuggestion(
+        weightKg: top,
+        reps: minReps,
+        reason: SuggestionReason.repeat,
+      );
+    }
     return SetSuggestion(
       weightKg: top,
       reps: math.min(minReps + 1, repMax),
@@ -101,4 +118,62 @@ SetSuggestion suggestNextSet({
     reps: repMin,
     reason: SuggestionReason.repeat,
   );
+}
+
+class BarbellPlateBreakdown {
+  const BarbellPlateBreakdown({
+    required this.barKg,
+    required this.platesPerSide,
+    required this.achievedTotalKg,
+  });
+
+  final double barKg;
+  final List<double> platesPerSide;
+  final double achievedTotalKg;
+}
+
+/// Computes the greedy per-side plate breakdown for [targetKg] on a [barKg]
+/// barbell using standard gym plate denominations.
+BarbellPlateBreakdown calculateBarbellPlates(
+  double targetKg, {
+  double barKg = 20.0,
+  List<double> availablePlates = const [20, 15, 10, 5, 2.5, 1.25],
+}) {
+  if (targetKg <= barKg) {
+    return BarbellPlateBreakdown(
+      barKg: barKg,
+      platesPerSide: const [],
+      achievedTotalKg: barKg,
+    );
+  }
+  var remainingPerSide = (targetKg - barKg) / 2.0;
+  final picked = <double>[];
+  for (final plate in availablePlates) {
+    while (remainingPerSide + 1e-6 >= plate) {
+      picked.add(plate);
+      remainingPerSide -= plate;
+    }
+  }
+  final perSideTotal = picked.fold<double>(0, (sum, p) => sum + p);
+  return BarbellPlateBreakdown(
+    barKg: barKg,
+    platesPerSide: List.unmodifiable(picked),
+    achievedTotalKg: barKg + perSideTotal * 2,
+  );
+}
+
+/// Suggests a deload week after sustained high training density (>= 18 finished
+/// sessions in the past 28 days).
+bool shouldSuggestDeload(List<WorkoutSession> sessions, {DateTime? now}) {
+  final ref = now ?? DateTime.now();
+  final windowStart = ref.subtract(const Duration(days: 28));
+  var count = 0;
+  for (final s in sessions) {
+    if (!s.isFinished) continue;
+    final d = s.endedAt ?? s.startedAt;
+    if (!d.isBefore(windowStart) && !d.isAfter(ref)) {
+      count++;
+    }
+  }
+  return count >= 18;
 }

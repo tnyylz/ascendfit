@@ -14,11 +14,14 @@ import 'package:ascendfit/data/providers.dart';
 import 'package:ascendfit/domain/models/training_enums.dart';
 import 'package:ascendfit/domain/models/workout_log.dart';
 import 'package:ascendfit/domain/models/workout_program.dart';
+import 'package:ascendfit/domain/training/program_generator.dart';
 import 'package:ascendfit/domain/training/progression_engine.dart';
+import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:ascendfit/features/workout/application/active_workout_controller.dart';
 import 'package:ascendfit/features/progress/application/progress_providers.dart';
 import 'package:ascendfit/features/workout/application/workout_providers.dart';
 import 'package:ascendfit/features/workout/presentation/exercise_detail_screen.dart';
+import 'package:ascendfit/features/workout/presentation/exercise_motion_demo.dart';
 import 'package:ascendfit/features/workout/presentation/rest_timer_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,6 +96,9 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     super.dispose();
   }
 
+  int? _rir;
+  late final DateTime _openedAt = DateTime.now();
+
   /// Puts the target for the next set into the input fields.
   void _fillInputs() {
     if (_c.exercises.isEmpty) return;
@@ -105,6 +111,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     setState(() {
       _kg.text = kg == null ? '' : formatDecimal(kg);
       _reps.text = '${target.reps}';
+      _rir = e.targetRir;
     });
   }
 
@@ -142,7 +149,7 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     setState(() => _busy = true);
     final exercise = _c.current;
     try {
-      await _c.logSet(weightKg: weight, reps: reps);
+      await _c.logSet(weightKg: weight, reps: reps, rir: _rir);
     } finally {
       _busy = false;
     }
@@ -263,6 +270,159 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     );
   }
 
+  Future<void> _openPlateCalculator() async {
+    final target = _kgValue ?? 60.0;
+    final breakdown = calculateBarbellPlates(target);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final text = Theme.of(ctx).textTheme;
+        final colors = Theme.of(ctx).colorScheme;
+        final platesText = breakdown.platesPerSide.isEmpty
+            ? 'Sadece boş bar (${breakdown.barKg.round()} kg)'
+            : breakdown.platesPerSide
+                  .map((p) => p == p.roundToDouble() ? '${p.round()} kg' : '$p kg')
+                  .join(' + ');
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              AppSpacing.sm,
+              AppSpacing.screen,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Plaka Hesaplayıcı', style: text.titleMedium),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Hedef: ${formatDecimal(target)} kg (Bar: ${breakdown.barKg.round()} kg)',
+                  style: text.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text('Her iki tarafa takılacak plakalar:', style: text.labelLarge),
+                const SizedBox(height: AppSpacing.xs),
+                Text(platesText, style: text.titleSmall),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Elde edilen toplam: ${formatDecimal(breakdown.achievedTotalKg)} kg',
+                  style: text.bodySmall?.copyWith(
+                    color: colors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _editExerciseNote() async {
+    final id = _c.current.exerciseId;
+    final currentNote = ref.read(exerciseNotesProvider).value?[id] ?? '';
+    final ctrl = TextEditingController(text: currentNote);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${exerciseDisplayName(id)} Notu'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            hintText: 'Örn. Koltuk seviyesi 4, dirsekler içeride',
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (saved == null || !mounted) return;
+    await ref.read(exerciseNotesProvider.notifier).setNote(id, saved);
+  }
+
+  Future<void> _swapExercise() async {
+    final setup = ref.read(setupProvider).value;
+    final equipment =
+        setup?.training.equipment ?? Equipment.values.toSet();
+    final alts = alternativeExercises(
+      exerciseId: _c.current.exerciseId,
+      equipment: equipment,
+    );
+    if (!mounted) return;
+    final selectedId = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final text = Theme.of(ctx).textTheme;
+        final colors = Theme.of(ctx).colorScheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              AppSpacing.sm,
+              AppSpacing.screen,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Alternatif Hareket Seç', style: text.titleMedium),
+                const SizedBox(height: AppSpacing.xs),
+                if (alts.isEmpty)
+                  Text(
+                    'Mevcut ekipmanlarla uyumlu başka alternatif bulunamadı.',
+                    style: text.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 320),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: alts.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final alt = alts[i];
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(exerciseDisplayName(alt.id)),
+                          subtitle: Text(equipmentLabel(alt.equipment)),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => Navigator.of(ctx).pop(alt.id),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (selectedId == null || !mounted) return;
+    await _c.replaceCurrentExercise(selectedId);
+    _fillInputs();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_c.loading) {
@@ -347,13 +507,18 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
-                                '${AppStrings.exerciseOf(_c.currentIndex + 1, _c.exercises.length)} \u00b7 ${_formatClock(DateTime.now().difference(_c.startedAt))}',
+                                '${AppStrings.exerciseOf(_c.currentIndex + 1, _c.exercises.length)} \u00b7 ${_formatClock(DateTime.now().difference(DateTime.now().difference(_c.startedAt) > const Duration(hours: 4) ? _openedAt : _c.startedAt))}',
                                 style: text.bodySmall
                                     ?.copyWith(color: scheme.onSurfaceVariant)
                                     .tabular,
                               ),
                             ],
                           ),
+                        ),
+                        IconButton(
+                          onPressed: _swapExercise,
+                          tooltip: 'Hareketi değiştir',
+                          icon: const Icon(Icons.swap_horiz_rounded),
                         ),
                         TextButton(
                           onPressed: _finish,
@@ -440,8 +605,6 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
   }
 
   Widget _buildDemoCard(BuildContext context) {
-    final scheme = context.colors;
-    final text = context.textStyles;
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.sm),
       child: Column(
@@ -466,42 +629,53 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                 ),
               ),
               IconButton(
+                onPressed: _openPlateCalculator,
+                tooltip: 'Plaka hesaplayıcı',
+                icon: const Icon(Icons.calculate_outlined),
+              ),
+              IconButton(
+                onPressed: _editExerciseNote,
+                tooltip: 'Hareket notu',
+                icon: const Icon(Icons.note_alt_outlined),
+              ),
+              IconButton(
                 onPressed: _openDetail,
                 tooltip: AppStrings.howTo,
                 icon: const Icon(Icons.info_outline_rounded),
               ),
             ],
           ),
+          if ((ref.watch(exerciseNotesProvider).value?[_c.current.exerciseId] ??
+                  '')
+              .isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.sm,
+                0,
+                AppSpacing.sm,
+                AppSpacing.xs,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Not: ${ref.watch(exerciseNotesProvider).value![_c.current.exerciseId]}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+            ),
           if (_showDemo)
-            Container(
-              height: 140,
-              width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
                 AppSpacing.sm,
                 0,
                 AppSpacing.sm,
                 AppSpacing.sm,
               ),
-              decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                borderRadius: BorderRadius.circular(AppRadius.input),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.fitness_center_rounded,
-                    size: 40,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    AppStrings.demoSoon,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+              child: ExerciseMotionDemo(
+                exerciseId: _c.current.exerciseId,
+                height: 140,
               ),
             ),
         ],
@@ -673,6 +847,34 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                   onChanged: _refresh,
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Text(
+                'RIR (Cepte kalan tekrar)',
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const Spacer(),
+              Text(
+                'Hedef: ${e.targetRir}',
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            children: [
+              for (final value in const [0, 1, 2, 3, 4])
+                ChoiceChip(
+                  label: Text(value == 4 ? '4+' : '$value'),
+                  selected: _rir == value,
+                  onSelected: (_) => setState(() {
+                    _rir = _rir == value ? null : value;
+                  }),
+                ),
             ],
           ),
           if (_c.setsFor(e.exerciseId).isEmpty) ...[

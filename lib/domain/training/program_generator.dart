@@ -15,6 +15,7 @@ WorkoutProgram generateProgram({
   required PhysiqueGoal physique,
   required Set<Equipment> equipment,
   required int maxSessionMinutes,
+  Set<String> excludedExerciseIds = const {},
   List<Exercise> catalog = ExerciseCatalog.all,
 }) {
   if (maxSessionMinutes < VolumeRules.minSessionMinutes) {
@@ -32,7 +33,10 @@ WorkoutProgram generateProgram({
     for (final m in MuscleGroup.values)
       m: [
         for (final e in catalog)
-          if (e.primary == m && available.contains(e.equipment)) e,
+          if (e.primary == m &&
+              available.contains(e.equipment) &&
+              !excludedExerciseIds.contains(e.id))
+            e,
       ],
   };
 
@@ -132,6 +136,10 @@ WorkoutProgram generateProgram({
       trimmed = true;
     }
     if (trimmed) warn(ProgramWarning.volumeReducedForTime);
+    if (items.isNotEmpty &&
+        VolumeRules.estimateMinutes(items) > maxSessionMinutes) {
+      warn(ProgramWarning.sessionStillTooLong);
+    }
 
     days.add(
       ProgramDay(
@@ -249,4 +257,43 @@ bool _isLessValuable(
   if (a.isCompound != b.isCompound) return !a.isCompound; // isolation first
   if (a.sets != b.sets) return a.sets > b.sets; // cut from higher volume
   return aIndex > bIndex; // later in the session first
+}
+
+/// Returns equipment-compatible alternatives for [exerciseId] targeting the
+/// same primary muscle, excluding [excludedExerciseIds] and [exerciseId].
+List<Exercise> alternativeExercises({
+  required String exerciseId,
+  required Set<Equipment> equipment,
+  Set<String> excludedExerciseIds = const {},
+  List<Exercise> catalog = ExerciseCatalog.all,
+}) {
+  Exercise? source;
+  for (final e in catalog) {
+    if (e.id == exerciseId) {
+      source = e;
+      break;
+    }
+  }
+  if (source == null) return const [];
+
+  final available = {...equipment, Equipment.bodyweight};
+  final matches = [
+    for (final e in catalog)
+      if (e.id != exerciseId &&
+          e.primary == source.primary &&
+          available.contains(e.equipment) &&
+          !excludedExerciseIds.contains(e.id))
+        e,
+  ];
+
+  matches.sort((a, b) {
+    final aCompound = a.isCompound == source!.isCompound ? 0 : 1;
+    final bCompound = b.isCompound == source.isCompound ? 0 : 1;
+    if (aCompound != bCompound) return aCompound.compareTo(bCompound);
+    final aEquip = a.equipment == source.equipment ? 0 : 1;
+    final bEquip = b.equipment == source.equipment ? 0 : 1;
+    return aEquip.compareTo(bEquip);
+  });
+
+  return List.unmodifiable(matches);
 }

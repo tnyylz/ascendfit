@@ -119,4 +119,45 @@ void main() {
     expect(s.weightKg, 0);
     expect(s.reason, SuggestionReason.reduceWeight);
   });
+
+  test('RIR 0 holds reps steady when targetRir >= 2', () {
+    final failureSets = [
+      for (var i = 0; i < 3; i++)
+        LoggedSet(
+          exerciseId: 'test_exercise',
+          setNo: i + 1,
+          weightKg: 60,
+          reps: 8,
+          rir: 0,
+          completedAt: DateTime(2026, 12, 14, 10, i),
+        ),
+    ];
+    final s = suggest(failureSets);
+    expect(s.weightKg, 60);
+    expect(s.reps, 8);
+    expect(s.reason, SuggestionReason.repeat);
+  });
+
+  test('calculateBarbellPlates computes per-side plates', () {
+    final b = calculateBarbellPlates(87.5);
+    expect(b.platesPerSide, [20.0, 10.0, 2.5, 1.25]);
+    expect(b.achievedTotalKg, 87.5);
+    expect(calculateBarbellPlates(20).platesPerSide, isEmpty);
+  });
+
+  test('shouldSuggestDeload triggers at >= 18 sessions in 28 days', () {
+    final now = DateTime(2026, 12, 24, 12);
+    final sessions = [
+      for (var i = 0; i < 18; i++)
+        WorkoutSession(
+          id: 's$i',
+          startedAt: now.subtract(Duration(days: i + 1)),
+          endedAt: now
+              .subtract(Duration(days: i + 1))
+              .add(const Duration(minutes: 45)),
+        ),
+    ];
+    expect(shouldSuggestDeload(sessions, now: now), isTrue);
+    expect(shouldSuggestDeload(sessions.take(10).toList(), now: now), isFalse);
+  });
 }

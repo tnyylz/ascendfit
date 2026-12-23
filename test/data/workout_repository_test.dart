@@ -128,6 +128,7 @@ void main() {
 
     final linked = await repo.startSession(dayIndex: 2);
     expect((await repo.getSession(linked))!.dayIndex, 2);
+    await repo.finishSession(linked);
 
     final free = await repo.startSession();
     expect((await repo.getSession(free))!.dayIndex, isNull);

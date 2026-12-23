@@ -10,6 +10,7 @@ import 'package:ascendfit/domain/models/food_models.dart';
 import 'package:ascendfit/domain/nutrition/food_catalog.dart';
 import 'package:ascendfit/domain/nutrition/food_search.dart';
 import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
+import 'package:ascendfit/features/sync/application/background_sync_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,12 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
   String _query = '';
   FoodItem? _selected;
   bool _creatingCustom = false;
+  bool _creatingRecipe = false;
+  final List<({FoodItem food, double grams})> _recipeItems = [];
+  final TextEditingController _recipeName = TextEditingController();
+  final TextEditingController _recipePortions = TextEditingController(
+    text: '1',
+  );
 
   final TextEditingController _customName = TextEditingController();
   final TextEditingController _customKcal100 = TextEditingController();
@@ -67,6 +74,8 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
     _customCarbs100.dispose();
     _customFat100.dispose();
     _customServingGrams.dispose();
+    _recipeName.dispose();
+    _recipePortions.dispose();
     super.dispose();
   }
 
@@ -177,6 +186,8 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
             ? _buildDetail(context, food)
             : _creatingCustom
             ? _buildCustomForm(context)
+            : _creatingRecipe
+            ? _buildRecipeForm(context)
             : _buildList(context),
       ),
     );
@@ -291,13 +302,243 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
     );
   }
 
+  Future<void> _saveRecipe() async {
+    final name = _recipeName.text.trim();
+    final portions = int.tryParse(_recipePortions.text.trim()) ?? 0;
+    if (name.isEmpty) {
+      setState(() => _customError = 'Tarif adını gir.');
+      return;
+    }
+    if (_recipeItems.isEmpty) {
+      setState(() => _customError = 'En az 1 malzeme ekle.');
+      return;
+    }
+    if (portions < 1 || portions > 50) {
+      setState(() => _customError = 'Porsiyon sayısı 1–50 arası olmalı.');
+      return;
+    }
+
+    var totalGrams = 0.0;
+    var totalKcal = 0.0;
+    var totalP = 0.0;
+    var totalC = 0.0;
+    var totalF = 0.0;
+    for (final item in _recipeItems) {
+      final f = item.grams / 100.0;
+      totalGrams += item.grams;
+      totalKcal += item.food.kcal100 * f;
+      totalP += item.food.protein100 * f;
+      totalC += item.food.carbs100 * f;
+      totalF += item.food.fat100 * f;
+    }
+    if (totalGrams <= 0) return;
+
+    final scale100 = 100.0 / totalGrams;
+    setState(() {
+      _savingCustom = true;
+      _customError = null;
+    });
+    try {
+      final created = await ref
+          .read(customFoodRepositoryProvider)
+          .add(
+            name: name,
+            kcal100: totalKcal * scale100,
+            protein100: totalP * scale100,
+            carbs100: totalC * scale100,
+            fat100: totalF * scale100,
+            servingLabel: '1 porsiyon',
+            servingGrams: totalGrams / portions,
+          );
+      ref.invalidate(customFoodsProvider);
+      if (mounted) {
+        setState(() {
+          _creatingRecipe = false;
+          _recipeItems.clear();
+          _recipeName.clear();
+          _select(created);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _savingCustom = false);
+    }
+  }
+
+  Widget _buildRecipeForm(BuildContext context) {
+    final text = context.textStyles;
+    final colors = context.colors;
+    final customFoods =
+        ref.watch(customFoodsProvider).value ?? const <FoodItem>[];
+    final combined = <FoodItem>[...customFoods, ...FoodCatalog.all];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            IconButton(
+              onPressed: _savingCustom
+                  ? null
+                  : () => setState(() {
+                      _creatingRecipe = false;
+                      _customError = null;
+                    }),
+              icon: const Icon(Icons.arrow_back_rounded),
+            ),
+            Expanded(child: Text('Tarif Oluştur', style: text.titleMedium)),
+          ],
+        ),
+        TextField(
+          controller: _recipeName,
+          decoration: const InputDecoration(
+            labelText: 'Tarif Adı',
+            hintText: 'Örn. Tavuklu Pilav Kasesi',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _recipePortions,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Porsiyon Sayısı'),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final picked = await showDialog<({FoodItem food, double grams})>(
+                  context: context,
+                  builder: (ctx) {
+                    var selected = combined.first;
+                    final gCtrl = TextEditingController(text: '100');
+                    return StatefulBuilder(
+                      builder: (dCtx, setD) => AlertDialog(
+                        title: const Text('Malzeme Ekle'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            DropdownButtonFormField<FoodItem>(
+                              initialValue: selected,
+                              isExpanded: true,
+                              items: [
+                                for (final f in combined)
+                                  DropdownMenuItem(
+                                    value: f,
+                                    child: Text(
+                                      f.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) setD(() => selected = v);
+                              },
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            TextField(
+                              controller: gCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Gram',
+                              ),
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(dCtx).pop(),
+                            child: const Text('Vazgeç'),
+                          ),
+                          FilledButton(
+                            onPressed: () {
+                              final g = double.tryParse(
+                                gCtrl.text.trim().replaceAll(',', '.'),
+                              );
+                              if (g != null && g > 0) {
+                                Navigator.of(
+                                  dCtx,
+                                ).pop((food: selected, grams: g));
+                              }
+                            },
+                            child: const Text('Ekle'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+                if (picked != null) {
+                  setState(() => _recipeItems.add(picked));
+                }
+              },
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Malzeme'),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Expanded(
+          child: _recipeItems.isEmpty
+              ? Center(
+                  child: Text(
+                    'Henüz malzeme eklenmedi.',
+                    style: text.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  itemCount: _recipeItems.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final item = _recipeItems[i];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(item.food.name),
+                      subtitle: Text('${item.grams.round()} g'),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () =>
+                            setState(() => _recipeItems.removeAt(i)),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        if (_customError != null) ...[
+          Text(
+            _customError!,
+            style: text.bodySmall?.copyWith(color: colors.error),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+        PrimaryButton(
+          label: _savingCustom ? 'Kaydediliyor...' : 'Tarifi Kaydet ve Seç',
+          onPressed: _savingCustom ? null : _saveRecipe,
+        ),
+      ],
+    );
+  }
+
   Widget _buildList(BuildContext context) {
     final colors = context.colors;
     final text = context.textStyles;
     final customFoods =
         ref.watch(customFoodsProvider).value ?? const <FoodItem>[];
+    final favorites =
+        ref.watch(favoriteFoodsProvider).value ?? const <String>{};
     final combined = <FoodItem>[...customFoods, ...FoodCatalog.all];
-    final results = searchFoods(_query, catalog: combined);
+    final results = searchFoods(_query, catalog: combined)
+      ..sort((a, b) {
+        final aFav = favorites.contains(a.id) ? 0 : 1;
+        final bFav = favorites.contains(b.id) ? 0 : 1;
+        return aFav.compareTo(bFav);
+      });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -310,13 +551,20 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                 style: text.titleMedium,
               ),
             ),
+            TextButton(
+              onPressed: () => setState(() {
+                _creatingRecipe = true;
+                _customError = null;
+              }),
+              child: const Text('Tarif'),
+            ),
             TextButton.icon(
               onPressed: () => setState(() {
                 _creatingCustom = true;
                 _customError = null;
               }),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Özel Yemek'),
+              label: const Text('Özel'),
             ),
           ],
         ),
@@ -348,11 +596,47 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                     final servingKcal = (f.kcal100 * f.servingGrams / 100)
                         .round();
                     final isCustom = f.id.startsWith('custom_');
+                    final isFav = favorites.contains(f.id);
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(isCustom ? '${f.name} (Özel)' : f.name),
                       subtitle: Text(
                         '${f.servingLabel} \u00b7 $servingKcal ${AppStrings.kcal}',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: isFav ? 'Favoriden çıkar' : 'Favoriye ekle',
+                            icon: Icon(
+                              isFav
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              color: isFav
+                                  ? colors.primary
+                                  : colors.onSurfaceVariant,
+                            ),
+                            onPressed: () => ref
+                                .read(favoriteFoodsProvider.notifier)
+                                .toggle(f.id),
+                          ),
+                          if (isCustom)
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: AppStrings.deleteAction,
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: () async {
+                                await ref
+                                    .read(customFoodRepositoryProvider)
+                                    .delete(f.id);
+                                ref.invalidate(customFoodsProvider);
+                                ref
+                                    .read(backgroundSyncControllerProvider)
+                                    .triggerIfConsented();
+                              },
+                            ),
+                        ],
                       ),
                       onTap: () => _select(f),
                     );
@@ -402,9 +686,24 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
           runSpacing: AppSpacing.sm,
           children: [
             FilterPill(
+              label: '0.5 × ${food.servingLabel}',
+              selected: grams == food.servingGrams * 0.5,
+              onTap: () => _setGrams(food.servingGrams * 0.5),
+            ),
+            FilterPill(
               label: food.servingLabel,
               selected: grams == food.servingGrams,
               onTap: () => _setGrams(food.servingGrams),
+            ),
+            FilterPill(
+              label: '1.5 × ${food.servingLabel}',
+              selected: grams == food.servingGrams * 1.5,
+              onTap: () => _setGrams(food.servingGrams * 1.5),
+            ),
+            FilterPill(
+              label: '2 × ${food.servingLabel}',
+              selected: grams == food.servingGrams * 2,
+              onTap: () => _setGrams(food.servingGrams * 2),
             ),
             FilterPill(
               label: '100 ${AppStrings.gram}',

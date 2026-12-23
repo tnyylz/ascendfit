@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../domain/models/enum_parsing.dart';
 import '../../domain/models/training_enums.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/models/user_setup.dart';
@@ -26,7 +27,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     final equipment = row.equipment
         .split(',')
         .where((s) => s.isNotEmpty)
-        .map((s) => Equipment.values.byName(s))
+        .map((s) => tryEnumByName(Equipment.values, s)).whereType<Equipment>()
         .toSet();
 
     return UserSetup(

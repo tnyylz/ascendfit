@@ -53,5 +53,7 @@ abstract class CloudSyncService {
     required CloudSyncConsent consent,
   });
 
-  Future<void> deleteUserCloudData({required String userId});
+   Future<void> deleteUserCloudData({
+    required String userId,
+  });
 }

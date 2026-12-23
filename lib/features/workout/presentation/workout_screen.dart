@@ -2,12 +2,18 @@ import 'package:ascendfit/core/l10n/app_strings.dart';
 import 'package:ascendfit/core/l10n/labels.dart';
 import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
+import 'package:ascendfit/core/widgets/notice_card.dart';
 import 'package:ascendfit/domain/models/workout_program.dart';
+import 'package:ascendfit/domain/training/progression_engine.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
+import 'package:ascendfit/features/profile/presentation/edit_setup_sheet.dart';
+import 'package:ascendfit/features/progress/application/progress_providers.dart';
 import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ascendfit/data/providers.dart';
+import 'package:ascendfit/features/workout/application/workout_providers.dart';
 import 'package:ascendfit/features/workout/presentation/active_workout_screen.dart';
+import 'package:ascendfit/features/workout/presentation/exercise_detail_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 class WorkoutScreen extends ConsumerStatefulWidget {
@@ -18,7 +24,7 @@ class WorkoutScreen extends ConsumerStatefulWidget {
 }
 
 class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
-  int _selectedDayIndex = 0;
+  int? _selectedDayIndex;
 
   static const _fallbackExercises = [
     ('Bench Press', '4 × 8', 'Göğüs'),
@@ -35,12 +41,49 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     if (program == null || selected == null) return;
     final repo = ref.read(workoutRepositoryProvider);
     var active = await repo.getActiveSession();
-    // An old unfinished session (more than 12 hours) is dropped.
+    // Ask the user before dropping or finishing an older unfinished session.
     if (active != null &&
         DateTime.now().difference(active.startedAt) >
             const Duration(hours: 12)) {
-      await repo.discardSession(active.id);
-      active = null;
+      if (!mounted) return;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Yarım Kalan Antrenman'),
+          content: Text(
+            '12 saatten eski tamamlanmamış bir oturum (${active!.sets.length} set) bulundu. Ne yapmak istersin?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('cancel'),
+              child: const Text('Vazgeç'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('discard'),
+              child: const Text('İptal Et'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('finish'),
+              child: const Text('Bitir'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop('resume'),
+              child: const Text('Devam Et'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || choice == 'cancel' || !mounted) return;
+      if (choice == 'discard') {
+        await repo.discardSession(active.id);
+        ref.invalidate(recentWorkoutSessionsProvider);
+        active = null;
+      } else if (choice == 'finish') {
+        await repo.finishSession(active.id);
+        ref.invalidate(lastPerformanceProvider);
+        ref.invalidate(recentWorkoutSessionsProvider);
+        active = null;
+      }
     }
     var day = selected;
     final activeDayIndex = active?.dayIndex;
@@ -57,35 +100,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
             ActiveWorkoutScreen(day: day, resumeSessionId: resumeId),
       ),
     );
-  }
-
-  void _showNotice(String title, String message) {
-    final text = context.textStyles;
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screen,
-              AppSpacing.sm,
-              AppSpacing.screen,
-              AppSpacing.lg,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: text.titleMedium),
-                const SizedBox(height: AppSpacing.sm),
-                Text(message, style: text.bodyMedium),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    if (mounted) {
+      setState(() => _selectedDayIndex = null);
+    }
   }
 
   @override
@@ -101,9 +118,27 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         : 'Klasik Fizik';
 
     final List<ProgramDay> days = program?.days ?? const [];
+    final int recommendedIndex = ref.watch(recommendedDayIndexProvider);
+    final Set<int> completedThisWeek = ref.watch(completedDaysThisWeekProvider);
+    final sessions =
+        ref.watch(recentWorkoutSessionsProvider).value ?? const [];
+    final finishedCount = sessions.where((s) => s.isFinished).length;
+    final weekNumber = (finishedCount ~/ (daysPerWeek > 0 ? daysPerWeek : 1)) + 1;
+    final suggestDeload = shouldSuggestDeload(sessions);
+    final now = DateTime.now();
+    final monday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: now.weekday - 1));
+    final trainedWeekdays = <int>{
+      for (final s in sessions)
+        if (s.isFinished && !(s.endedAt ?? s.startedAt).isBefore(monday))
+          (s.endedAt ?? s.startedAt).weekday - 1,
+    };
     final int safeIndex = days.isEmpty
         ? 0
-        : _selectedDayIndex.clamp(0, days.length - 1);
+        : (_selectedDayIndex ?? recommendedIndex).clamp(0, days.length - 1);
     final ProgramDay? activeDay = days.isNotEmpty ? days[safeIndex] : null;
 
     final String dayLabel = (program != null && activeDay != null)
@@ -153,7 +188,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                         border: Border.all(color: colors.outlineVariant),
                       ),
                       child: Text(
-                        '4. Hafta',
+                        '$weekNumber. Hafta',
                         style: text.labelSmall?.copyWith(
                           color: colors.primary,
                           fontWeight: FontWeight.w600,
@@ -162,6 +197,58 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var wd = 0; wd < 7; wd++)
+                      Container(
+                        width: 38,
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        decoration: BoxDecoration(
+                          color: trainedWeekdays.contains(wd)
+                              ? colors.primaryContainer
+                              : colors.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: Border.all(
+                            color: wd == now.weekday - 1
+                                ? colors.primary
+                                : colors.outlineVariant,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              weekdayShort(wd),
+                              style: text.labelSmall?.copyWith(
+                                color: trainedWeekdays.contains(wd)
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Icon(
+                              trainedWeekdays.contains(wd)
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              size: 14,
+                              color: trainedWeekdays.contains(wd)
+                                  ? colors.primary
+                                  : colors.outlineVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                if (suggestDeload) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  const NoticeCard(
+                    tone: NoticeTone.warning,
+                    text:
+                        'Son 4 haftada yoğun antrenman yaptın. Toparlanma için bu hafta hacmi %30-40 azaltarak deload uygulaman önerilir.',
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 SizedBox(
                   height: 68,
@@ -195,7 +282,13 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                'Gün ${index + 1}',
+                                completedThisWeek.contains(
+                                      days.isNotEmpty
+                                          ? days[index].index
+                                          : index,
+                                    )
+                                    ? 'Gün ${index + 1} ✓'
+                                    : 'Gün ${index + 1}',
                                 style: text.labelSmall?.copyWith(
                                   color: selected
                                       ? colors.onPrimary
@@ -276,6 +369,13 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                             title: exerciseDisplayName(ex.exerciseId),
                             setsReps: '${ex.sets} × ${ex.repMin}',
                             tag: ex.muscle.name,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ExerciseDetailScreen(
+                                  exerciseId: ex.exerciseId,
+                                ),
+                              ),
+                            ),
                           );
                         })
                       else
@@ -300,13 +400,39 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                TextButton(
-                  onPressed: () => _showNotice(
-                    'Programı düzenle',
-                    'Gün ve egzersiz düzenleme ekranı bir sonraki adımda bağlanacak.',
+                if (setup != null)
+                  TextButton(
+                    onPressed: () => showEditSetupSheet(context, ref, setup),
+                    child: const Text('Programı düzenle'),
                   ),
-                  child: const Text('Programı düzenle'),
-                ),
+                if (program != null &&
+                    (ref.watch(recentWorkoutSessionsProvider).value ?? const [])
+                        .any((s) => s.isFinished))
+                  TextButton(
+                    onPressed: () async {
+                      final sessions =
+                          ref.read(recentWorkoutSessionsProvider).value ??
+                          const [];
+                      final last = sessions.firstWhere((s) => s.isFinished);
+                      final repo = ref.read(workoutRepositoryProvider);
+                      await repo.reopenSession(last.id);
+                      ref.invalidate(recentWorkoutSessionsProvider);
+                      final matchedDay = program.days.firstWhere(
+                        (d) => d.index == last.dayIndex,
+                        orElse: () => program.days.first,
+                      );
+                      if (!context.mounted) return;
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ActiveWorkoutScreen(
+                            day: matchedDay,
+                            resumeSessionId: last.id,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Son antrenmanı düzenle'),
+                  ),
               ],
             ),
           ),
@@ -321,20 +447,25 @@ class _ExerciseRow extends StatelessWidget {
     required this.title,
     required this.setsReps,
     required this.tag,
+    this.onTap,
   });
 
   final String title;
   final String setsReps;
   final String tag;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = context.textStyles;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Row(
         children: [
           Container(
             width: AppSpacing.touch,
@@ -389,6 +520,7 @@ class _ExerciseRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

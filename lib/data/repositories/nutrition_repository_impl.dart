@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../domain/models/enum_parsing.dart';
 import '../../domain/models/nutrition_target.dart';
 import '../../domain/repositories/nutrition_repository.dart';
 import '../local/app_database.dart';
@@ -58,7 +59,7 @@ class NutritionRepositoryImpl implements NutritionRepository {
       warnings: row.warnings
           .split(',')
           .where((s) => s.isNotEmpty)
-          .map((s) => NutritionWarning.values.byName(s))
+          .map((s) => tryEnumByName(NutritionWarning.values, s)).whereType<NutritionWarning>()
           .toList(),
     );
   }

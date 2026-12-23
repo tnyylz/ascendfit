@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+﻿import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/models/food_models.dart';
@@ -45,13 +45,14 @@ class FoodLogRepositoryImpl implements FoodLogRepository {
   }
 
   @override
-  Future<void> add(FoodLogEntry e) async {
+  Future<String> add(FoodLogEntry e) async {
     final now = _now();
+    final id = _uuid.v4();
     await _db
         .into(_db.foodLogEntries)
         .insert(
           FoodLogEntriesCompanion.insert(
-            id: _uuid.v4(),
+            id: id,
             loggedOn: DateTime(
               e.loggedOn.year,
               e.loggedOn.month,
@@ -69,6 +70,35 @@ class FoodLogRepositoryImpl implements FoodLogRepository {
             updatedAt: now,
           ),
         );
+    return id;
+  }
+
+  @override
+  Future<void> update(FoodLogEntry e) async {
+    final id = e.id;
+    if (id == null || id.isEmpty) {
+      throw ArgumentError.value(e.id, 'entry.id', 'must not be null or empty');
+    }
+    final now = _now();
+    await (_db.update(
+      _db.foodLogEntries,
+    )..where((t) => t.id.equals(id))).write(
+      FoodLogEntriesCompanion(
+        loggedOn: Value(
+          DateTime(e.loggedOn.year, e.loggedOn.month, e.loggedOn.day),
+        ),
+        meal: Value(e.meal),
+        foodId: Value(e.foodId),
+        name: Value(e.name),
+        grams: Value(e.grams),
+        kcal: Value(e.kcal),
+        proteinG: Value(e.proteinG),
+        carbsG: Value(e.carbsG),
+        fatG: Value(e.fatG),
+        updatedAt: Value(now),
+        syncState: const Value('pending'),
+      ),
+    );
   }
 
   @override

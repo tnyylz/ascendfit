@@ -6,10 +6,17 @@ import 'package:ascendfit/core/theme/app_colors.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
 import 'package:ascendfit/core/utils/number_format.dart';
 import 'package:ascendfit/core/widgets/app_card.dart';
+import 'package:ascendfit/data/providers.dart';
+import 'package:ascendfit/domain/models/training_enums.dart';
 import 'package:ascendfit/domain/models/workout_log.dart';
+import 'package:ascendfit/domain/physique/physique_goal.dart';
 import 'package:ascendfit/domain/training/exercise_catalog.dart';
+import 'package:ascendfit/domain/training/program_generator.dart';
+import 'package:ascendfit/features/home/application/home_providers.dart';
+import 'package:ascendfit/features/startup/application/startup_providers.dart';
 import 'package:ascendfit/features/workout/application/workout_providers.dart';
 import 'package:ascendfit/features/workout/presentation/exercise_guides.dart';
+import 'package:ascendfit/features/workout/presentation/exercise_motion_demo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,13 +34,16 @@ class ExerciseDetailScreen extends ConsumerWidget {
     final history =
         ref.watch(lastPerformanceProvider(exerciseId)).value ??
         const <LoggedSet>[];
-    final alternatives = [
-      for (final e in ExerciseCatalog.all)
-        if (exercise != null &&
-            e.primary == exercise.primary &&
-            e.id != exerciseId)
-          e,
-    ].take(4).toList();
+    final setup = ref.watch(setupProvider).value;
+    final excluded =
+        ref.watch(excludedExercisesProvider).value ?? const <String>{};
+    final isExcluded = excluded.contains(exerciseId);
+    final equipment = setup?.training.equipment ?? Equipment.values.toSet();
+    final alternatives = alternativeExercises(
+      exerciseId: exerciseId,
+      equipment: equipment,
+      excludedExerciseIds: excluded,
+    ).take(4).toList();
 
     Widget chip(String label, {bool strong = false}) => Container(
       padding: const EdgeInsets.symmetric(
@@ -119,29 +129,53 @@ class ExerciseDetailScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        height: 150,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).scaffoldBackgroundColor,
-                          borderRadius: BorderRadius.circular(AppRadius.input),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.fitness_center_rounded,
-                              size: 40,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Text(
-                              AppStrings.demoSoon,
-                              style: text.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                      ExerciseMotionDemo(exerciseId: exerciseId, height: 156),
+                      const SizedBox(height: AppSpacing.sm),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            await ref
+                                .read(excludedExercisesProvider.notifier)
+                                .toggle(exerciseId);
+                            if (setup != null) {
+                              final nextExcluded =
+                                  ref.read(excludedExercisesProvider).value ??
+                                  const <String>{};
+                              final physique =
+                                  PhysiqueGoals.byId(
+                                    setup.training.physiqueId,
+                                  ) ??
+                                  PhysiqueGoals.generalFitness;
+                              final program = generateProgram(
+                                daysPerWeek: setup.training.daysPerWeek,
+                                experience: setup.training.experience,
+                                physique: physique,
+                                equipment: setup.training.equipment,
+                                maxSessionMinutes:
+                                    setup.training.maxSessionMinutes,
+                                excludedExerciseIds: nextExcluded,
+                              );
+                              await ref
+                                  .read(programRepositoryProvider)
+                                  .saveActiveProgram(
+                                    program,
+                                    name: setup.training.physiqueId,
+                                  );
+                              ref.invalidate(activeProgramProvider);
+                            }
+                          },
+                          icon: Icon(
+                            isExcluded
+                                ? Icons.add_circle_outline_rounded
+                                : Icons.block_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            isExcluded
+                                ? 'Hariç tutuldu (Geri al)'
+                                : 'Programdan hariç tut',
+                          ),
                         ),
                       ),
                       if (exercise != null) ...[

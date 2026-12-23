@@ -5,7 +5,10 @@ import 'package:ascendfit/core/theme/app_spacing.dart';
 import 'package:ascendfit/core/theme/context_x.dart';
 import 'package:ascendfit/core/utils/number_format.dart';
 import 'package:ascendfit/domain/models/food_models.dart';
+import 'package:ascendfit/domain/models/nutrition_target.dart';
 import 'package:ascendfit/domain/models/workout_program.dart';
+import 'package:ascendfit/domain/nutrition/macro_calculator.dart';
+import 'package:ascendfit/domain/nutrition/safety_limits.dart';
 import 'package:ascendfit/features/home/application/home_providers.dart';
 import 'package:ascendfit/features/nutrition/application/nutrition_providers.dart';
 import 'package:ascendfit/features/progress/application/progress_providers.dart';
@@ -30,31 +33,41 @@ class TodayScreen extends ConsumerWidget {
     final colors = context.colors;
     final text = context.textStyles;
     final setup = ref.watch(setupProvider).value;
-    final target = ref.watch(latestTargetProvider).value;
+    NutritionTarget? target = ref.watch(latestTargetProvider).value;
+    if (target == null && setup != null) {
+      try {
+        target = calculateNutritionTarget(setup.profile);
+      } on InvalidProfileException {
+        target = null;
+      }
+    }
     final program = ref.watch(activeProgramProvider).value;
 
-    final int targetKcal = target?.kcal ?? 2800;
+    final int targetKcal = target?.kcal ?? 0;
     final todayEntries =
         ref.watch(foodLogProvider(dateOnly(DateTime.now()))).value ??
         const <FoodLogEntry>[];
     final MacroTotals totals = MacroTotals.of(todayEntries);
     final int consumedKcal = totals.kcal.round();
-    final int remainingKcal = (targetKcal - consumedKcal).clamp(0, targetKcal);
+    final int deltaKcal = targetKcal - consumedKcal;
+    final bool overKcal = targetKcal > 0 && deltaKcal < 0;
     final double ratio = targetKcal > 0
         ? (consumedKcal / targetKcal).clamp(0.0, 1.0)
         : 0.0;
     final int pct = (ratio * 100).round();
 
-    final int proteinGoal = target?.proteinG ?? 170;
-    final int carbsGoal = target?.carbsG ?? 350;
-    final int fatGoal = target?.fatG ?? 80;
+    final int proteinGoal = target?.proteinG ?? 0;
+    final int carbsGoal = target?.carbsG ?? 0;
+    final int fatGoal = target?.fatG ?? 0;
 
     final int proteinNow = totals.proteinG.round();
     final int carbsNow = totals.carbsG.round();
     final int fatNow = totals.fatG.round();
 
+    final recommendedIndex = ref.watch(recommendedDayIndexProvider);
+    final completedToday = ref.watch(completedTodayProvider);
     final ProgramDay? todayDay = (program != null && program.days.isNotEmpty)
-        ? program.days.first
+        ? program.days[recommendedIndex.clamp(0, program.days.length - 1)]
         : null;
     final String dayTitle = (program != null && todayDay != null)
         ? programDayLabel(program, todayDay)
@@ -102,7 +115,7 @@ class TodayScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: AppSpacing.xs),
                           Text(
-                            'G\u00fcnayd\u0131n',
+                            _greetingForHour(DateTime.now().hour),
                             style: text.titleLarge,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -133,7 +146,9 @@ class TodayScreen extends ConsumerWidget {
                             const SizedBox(width: AppSpacing.xs),
                             Flexible(
                               child: Text(
-                                '5 g\u00fcnl\u00fck seri',
+                                ref.watch(workoutStreakProvider) > 0
+                                    ? '${ref.watch(workoutStreakProvider)} g\u00fcnl\u00fck seri'
+                                    : 'Bug\u00fcn ba\u015fla',
                                 style: text.labelSmall?.copyWith(
                                   color: colors.primary,
                                   fontWeight: FontWeight.w600,
@@ -173,9 +188,13 @@ class TodayScreen extends ConsumerWidget {
                           const SizedBox(width: AppSpacing.sm),
                           Flexible(
                             child: Text(
-                              '$remainingKcal kcal kald\u0131',
+                              overKcal
+                                  ? '${-deltaKcal} kcal fazla'
+                                  : '$deltaKcal kcal kald\u0131',
                               style: text.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
+                                color: overKcal
+                                    ? colors.error
+                                    : colors.onSurfaceVariant,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -292,7 +311,9 @@ class TodayScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Bug\u00fcn\u00fcn antrenman\u0131',
+                                  completedToday
+                                      ? 'Bug\u00fcn tamamland\u0131 \u2713 \u00b7 S\u0131radaki'
+                                      : 'Bug\u00fcn\u00fcn antrenman\u0131',
                                   style: text.labelMedium?.copyWith(
                                     color: colors.primary,
                                   ),
@@ -453,6 +474,12 @@ class _SampleExerciseRow extends StatelessWidget {
       ),
     );
   }
+}
+
+String _greetingForHour(int hour) {
+  if (hour >= 5 && hour < 12) return 'G\u00fcnayd\u0131n';
+  if (hour >= 12 && hour < 18) return '\u0130yi g\u00fcnler';
+  return '\u0130yi ak\u015famlar';
 }
 
 class _MacroBarRow extends StatelessWidget {

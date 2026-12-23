@@ -20,3 +20,18 @@ List<int> weekdaysFor(int daysPerWeek) {
       );
   }
 }
+
+/// Picks the next 0-based program day index to train based on
+/// [lastFinishedDayIndex], wrapping around after the final day of the split.
+int nextProgramDayIndex({
+  required int dayCount,
+  int? lastFinishedDayIndex,
+}) {
+  if (dayCount <= 0) return 0;
+  if (lastFinishedDayIndex == null ||
+      lastFinishedDayIndex < 0 ||
+      lastFinishedDayIndex >= dayCount) {
+    return 0;
+  }
+  return (lastFinishedDayIndex + 1) % dayCount;
+}

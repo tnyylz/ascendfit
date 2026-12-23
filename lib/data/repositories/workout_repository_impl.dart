@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+﻿import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/models/workout_log.dart';
@@ -14,7 +14,15 @@ class WorkoutRepositoryImpl implements WorkoutRepository {
   static const _uuid = Uuid();
 
   @override
-  Future<String> startSession({int? dayIndex}) async {
+  Future<String> startSession({
+    int? dayIndex,
+    bool reuseActive = true,
+  }) async {
+    if (reuseActive) {
+      final active = await getActiveSession();
+      if (active != null) return active.id;
+    }
+
     final now = _now();
 
     String? dayId;
@@ -54,13 +62,14 @@ class WorkoutRepositoryImpl implements WorkoutRepository {
   }
 
   @override
-  Future<void> logSet(String sessionId, LoggedSet set) async {
+  Future<String> logSet(String sessionId, LoggedSet set) async {
     final now = _now();
+    final id = _uuid.v4();
     await _db
         .into(_db.workoutSets)
         .insert(
           WorkoutSetsCompanion.insert(
-            id: _uuid.v4(),
+            id: id,
             sessionId: sessionId,
             exerciseId: set.exerciseId,
             setNo: set.setNo,
@@ -72,6 +81,23 @@ class WorkoutRepositoryImpl implements WorkoutRepository {
             updatedAt: now,
           ),
         );
+    return id;
+  }
+
+  @override
+  Future<void> updateSet(String setId, LoggedSet updated) async {
+    final now = _now();
+    await (_db.update(_db.workoutSets)..where((t) => t.id.equals(setId))).write(
+      WorkoutSetsCompanion(
+        setNo: Value(updated.setNo),
+        weightKg: Value(updated.weightKg),
+        reps: Value(updated.reps),
+        rir: Value(updated.rir),
+        completedAt: Value(updated.completedAt),
+        updatedAt: Value(now),
+        syncState: const Value('pending'),
+      ),
+    );
   }
 
   @override
@@ -94,6 +120,20 @@ class WorkoutRepositoryImpl implements WorkoutRepository {
     )..where((t) => t.id.equals(sessionId))).write(
       WorkoutSessionsCompanion(
         endedAt: Value(now),
+        updatedAt: Value(now),
+        syncState: const Value('pending'),
+      ),
+    );
+  }
+
+  @override
+  Future<void> reopenSession(String sessionId) async {
+    final now = _now();
+    await (_db.update(
+      _db.workoutSessions,
+    )..where((t) => t.id.equals(sessionId))).write(
+      WorkoutSessionsCompanion(
+        endedAt: const Value(null),
         updatedAt: Value(now),
         syncState: const Value('pending'),
       ),
@@ -153,32 +193,81 @@ class WorkoutRepositoryImpl implements WorkoutRepository {
               ..orderBy([(t) => OrderingTerm.desc(t.startedAt)])
               ..limit(limit))
             .get();
-    return [for (final r in rows) await _toSession(r)];
+    if (rows.isEmpty) return const [];
+
+    final sessionIds = [for (final r in rows) r.id];
+    final allSets =
+        await (_db.select(_db.workoutSets)
+              ..where(
+                (t) => t.sessionId.isIn(sessionIds) & t.deletedAt.isNull(),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.completedAt),
+                (t) => OrderingTerm.asc(t.setNo),
+              ]))
+            .get();
+
+    final setsBySession = <String, List<LoggedSet>>{};
+    for (final s in allSets) {
+      (setsBySession[s.sessionId] ??= []).add(_toSet(s));
+    }
+
+    final dayIds = {
+      for (final r in rows)
+        if (r.programDayId != null) r.programDayId!,
+    }.toList();
+
+    final dayIndexById = <String, int>{};
+    if (dayIds.isNotEmpty) {
+      final days = await (_db.select(
+        _db.programDays,
+      )..where((t) => t.id.isIn(dayIds))).get();
+      for (final d in days) {
+        dayIndexById[d.id] = d.dayIndex;
+      }
+    }
+
+    return [
+      for (final r in rows)
+        WorkoutSession(
+          id: r.id,
+          startedAt: r.startedAt,
+          endedAt: r.endedAt,
+          dayIndex: r.programDayId != null ? dayIndexById[r.programDayId!] : null,
+          sets: setsBySession[r.id] ?? const [],
+        ),
+    ];
   }
 
   @override
   Future<List<LoggedSet>> getLastPerformance(String exerciseId) async {
-    final sessions =
-        await (_db.select(_db.workoutSessions)
-              ..where((t) => t.endedAt.isNotNull() & t.deletedAt.isNull())
-              ..orderBy([(t) => OrderingTerm.desc(t.startedAt)])
-              ..limit(30))
-            .get();
+    final sets = _db.workoutSets;
+    final sessions = _db.workoutSessions;
 
-    for (final session in sessions) {
-      final rows =
-          await (_db.select(_db.workoutSets)
-                ..where(
-                  (t) =>
-                      t.sessionId.equals(session.id) &
-                      t.exerciseId.equals(exerciseId) &
-                      t.deletedAt.isNull(),
-                )
-                ..orderBy([(t) => OrderingTerm.asc(t.setNo)]))
-              .get();
-      if (rows.isNotEmpty) return [for (final r in rows) _toSet(r)];
-    }
-    return const [];
+    final query =
+        _db.select(sets).join([
+            innerJoin(sessions, sessions.id.equalsExp(sets.sessionId)),
+          ])
+          ..where(
+            sets.exerciseId.equals(exerciseId) &
+                sets.deletedAt.isNull() &
+                sessions.deletedAt.isNull() &
+                sessions.endedAt.isNotNull(),
+          )
+          ..orderBy([
+            OrderingTerm.desc(sessions.endedAt),
+            OrderingTerm.asc(sets.setNo),
+          ]);
+
+    final rows = await query.get();
+    if (rows.isEmpty) return const [];
+
+    final latestSessionId = rows.first.readTable(sessions).id;
+    return [
+      for (final row in rows)
+        if (row.readTable(sessions).id == latestSessionId)
+          _toSet(row.readTable(sets)),
+    ];
   }
 
   LoggedSet _toSet(WorkoutSetRow r) => LoggedSet(
