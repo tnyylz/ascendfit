@@ -96,7 +96,7 @@ class _RestTimerSheetState extends State<_RestTimerSheet> {
     final fraction = (remaining / _total).clamp(0.0, 1.0);
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screen,
           0,

@@ -46,10 +46,6 @@ class AuthAccountController {
       }
     }
 
-    if (current != null && !current.isAnonymous) {
-      return current;
-    }
-
     final created = await auth.createUserWithEmailAndPassword(
       email: cleanEmail,
       password: password,

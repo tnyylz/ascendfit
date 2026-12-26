@@ -101,6 +101,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               '${report.uploadedCount} kayıt buluta eşitlendi.',
         );
       }
+    } on FirebaseException catch (e) {
+      if (mounted) {
+        setState(() {
+          _statusMessage = e.code == 'permission-denied'
+              ? 'Bulut erişim izni reddedildi (permission-denied). Firestore Rules güncellenmeli.'
+              : 'Senkron hatası (${e.code}): ${e.message ?? e}';
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _statusMessage = 'Senkron hatası: $e');
@@ -125,6 +133,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         setState(
           () => _statusMessage = 'Buluttaki kullanıcı verileri silindi.',
         );
+      }
+    } on FirebaseException catch (e) {
+      if (mounted) {
+        setState(() {
+          _statusMessage = e.code == 'permission-denied'
+              ? 'Bulut erişim izni reddedildi (permission-denied). Firestore Rules güncellenmeli.'
+              : 'Senkron hatası (${e.code}): ${e.message ?? e}';
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -184,6 +200,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (mounted) {
         setState(() => _statusMessage = 'Hesaptan çıkış yapıldı.');
       }
+    } on FirebaseException catch (e) {
+      if (mounted) {
+        setState(() {
+          _statusMessage = e.code == 'permission-denied'
+              ? 'Bulut erişim izni reddedildi (permission-denied). Firestore Rules güncellenmeli.'
+              : 'Senkron hatası (${e.code}): ${e.message ?? e}';
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() => _statusMessage = 'Çıkış hatası: $e');
@@ -228,23 +252,35 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               });
               try {
                 final ctrl = ref.read(authAccountControllerProvider);
+                final previousUid = ctrl.currentUser?.uid;
+                final wasPermanent =
+                    ctrl.currentUser != null && !ctrl.currentUser!.isAnonymous;
                 final user = isLoginMode
                     ? await ctrl.signInWithEmail(email: email, password: pass)
                     : await ctrl.registerOrLinkEmail(
                         email: email,
                         password: pass,
                       );
+                final switchedAccount =
+                    previousUid != null && user.uid != previousUid;
+                if (switchedAccount && (wasPermanent || isLoginMode)) {
+                  await ref.read(appDatabaseProvider).clearAllData();
+                }
                 var restored = false;
                 if (isLoginMode) {
                   restored = await ref
                       .read(firestoreCloudSyncServiceProvider)
                       .restoreFromCloud(userId: user.uid);
-                  if (restored) {
-                    ref.invalidate(latestTargetProvider);
-                    ref.invalidate(activeProgramProvider);
-                    ref.invalidate(setupProvider);
-                  }
                 }
+                if (switchedAccount || restored) {
+                  ref.invalidate(latestTargetProvider);
+                  ref.invalidate(activeProgramProvider);
+                  ref.invalidate(measurementsProvider);
+                  ref.invalidate(recentWorkoutSessionsProvider);
+                  ref.invalidate(foodLogProvider);
+                  ref.invalidate(setupProvider);
+                }
+                ref.invalidate(authStateProvider);
                 if (!mounted) return;
                 setState(() {
                   _statusMessage = isLoginMode
@@ -260,7 +296,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   errorText =
                       e.message ?? 'Kimlik doğrulama hatası (${e.code}).';
                 });
-              } catch (e) {
+              } on FirebaseException catch (e) {
+      if (mounted) {
+        setState(() {
+          _statusMessage = e.code == 'permission-denied'
+              ? 'Bulut erişim izni reddedildi (permission-denied). Firestore Rules güncellenmeli.'
+              : 'Senkron hatası (${e.code}): ${e.message ?? e}';
+        });
+      }
+    } catch (e) {
                 setModalState(() {
                   isSubmitting = false;
                   errorText = '$e';
@@ -349,8 +393,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       },
     );
 
-    emailCtrl.dispose();
-    passCtrl.dispose();
+    // Wait for bottom-sheet exit transition before disposing controllers.
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      emailCtrl.dispose();
+      passCtrl.dispose();
+    });
   }
 
   Future<void> _openBackupSheet(BuildContext context) async {
@@ -384,7 +431,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   backupCtrl.text = json;
                   feedback = 'JSON yedek oluşturuldu ve panoya kopyalandı.';
                 });
-              } catch (e) {
+              } on FirebaseException catch (e) {
+      if (mounted) {
+        setState(() {
+          _statusMessage = e.code == 'permission-denied'
+              ? 'Bulut erişim izni reddedildi (permission-denied). Firestore Rules güncellenmeli.'
+              : 'Senkron hatası (${e.code}): ${e.message ?? e}';
+        });
+      }
+    } catch (e) {
                 setModalState(() => feedback = 'Dışa aktarma hatası: $e');
               } finally {
                 setModalState(() => busy = false);
@@ -416,7 +471,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 });
               } on BackupFormatException catch (e) {
                 setModalState(() => feedback = 'Geçersiz yedek: ${e.message}');
-              } catch (e) {
+              } on FirebaseException catch (e) {
+      if (mounted) {
+        setState(() {
+          _statusMessage = e.code == 'permission-denied'
+              ? 'Bulut erişim izni reddedildi (permission-denied). Firestore Rules güncellenmeli.'
+              : 'Senkron hatası (${e.code}): ${e.message ?? e}';
+        });
+      }
+    } catch (e) {
                 setModalState(() => feedback = 'Geri yükleme hatası: $e');
               } finally {
                 setModalState(() => busy = false);
@@ -496,7 +559,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       },
     );
 
-    backupCtrl.dispose();
+    Future<void>.delayed(const Duration(milliseconds: 350), backupCtrl.dispose);
   }
 
   void _showInfoSheet(BuildContext context, String title, String message) {

@@ -352,7 +352,8 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
         ],
       ),
     );
-    ctrl.dispose();
+    // Wait for dialog exit transition before disposing the controller.
+    Future<void>.delayed(const Duration(milliseconds: 350), ctrl.dispose);
     if (saved == null || !mounted) return;
     await ref.read(exerciseNotesProvider.notifier).setNote(id, saved);
   }

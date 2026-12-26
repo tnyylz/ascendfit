@@ -119,6 +119,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
 
     final List<ProgramDay> days = program?.days ?? const [];
     final int recommendedIndex = ref.watch(recommendedDayIndexProvider);
+    final bool completedToday = ref.watch(completedTodayProvider);
     final Set<int> completedThisWeek = ref.watch(completedDaysThisWeekProvider);
     final sessions =
         ref.watch(recentWorkoutSessionsProvider).value ?? const [];
@@ -390,48 +391,80 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                SizedBox(
-                  width: double.infinity,
-                  height: AppSpacing.buttonHeight,
-                  child: FilledButton.icon(
-                    onPressed: () => _startWorkout(program, activeDay),
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Antrenmanı başlat'),
+                if (completedToday &&
+                    program != null &&
+                    sessions.any((s) => s.isFinished)) ...[
+                  const NoticeCard(
+                    tone: NoticeTone.warning,
+                    text: 'Bugünkü antrenmanını tamamladın ✓',
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    width: double.infinity,
+                    height: AppSpacing.buttonHeight,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        final last = sessions.firstWhere((s) => s.isFinished);
+                        final repo = ref.read(workoutRepositoryProvider);
+                        await repo.reopenSession(last.id);
+                        ref.invalidate(recentWorkoutSessionsProvider);
+                        final matchedDay = program.days.firstWhere(
+                          (d) => d.index == last.dayIndex,
+                          orElse: () => program.days.first,
+                        );
+                        if (!context.mounted) return;
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ActiveWorkoutScreen(
+                              day: matchedDay,
+                              resumeSessionId: last.id,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.edit_rounded),
+                      label: const Text('Bugünkü antrenmanı düzenle'),
+                    ),
+                  ),
+                ] else ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: AppSpacing.buttonHeight,
+                    child: FilledButton.icon(
+                      onPressed: () => _startWorkout(program, activeDay),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Antrenmanı başlat'),
+                    ),
+                  ),
+                  if (program != null && sessions.any((s) => s.isFinished))
+                    TextButton(
+                      onPressed: () async {
+                        final last = sessions.firstWhere((s) => s.isFinished);
+                        final repo = ref.read(workoutRepositoryProvider);
+                        await repo.reopenSession(last.id);
+                        ref.invalidate(recentWorkoutSessionsProvider);
+                        final matchedDay = program.days.firstWhere(
+                          (d) => d.index == last.dayIndex,
+                          orElse: () => program.days.first,
+                        );
+                        if (!context.mounted) return;
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ActiveWorkoutScreen(
+                              day: matchedDay,
+                              resumeSessionId: last.id,
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text('Son antrenmanı düzenle'),
+                    ),
+                ],
                 const SizedBox(height: AppSpacing.sm),
                 if (setup != null)
                   TextButton(
                     onPressed: () => showEditSetupSheet(context, ref, setup),
                     child: const Text('Programı düzenle'),
-                  ),
-                if (program != null &&
-                    (ref.watch(recentWorkoutSessionsProvider).value ?? const [])
-                        .any((s) => s.isFinished))
-                  TextButton(
-                    onPressed: () async {
-                      final sessions =
-                          ref.read(recentWorkoutSessionsProvider).value ??
-                          const [];
-                      final last = sessions.firstWhere((s) => s.isFinished);
-                      final repo = ref.read(workoutRepositoryProvider);
-                      await repo.reopenSession(last.id);
-                      ref.invalidate(recentWorkoutSessionsProvider);
-                      final matchedDay = program.days.firstWhere(
-                        (d) => d.index == last.dayIndex,
-                        orElse: () => program.days.first,
-                      );
-                      if (!context.mounted) return;
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ActiveWorkoutScreen(
-                            day: matchedDay,
-                            resumeSessionId: last.id,
-                          ),
-                        ),
-                      );
-                    },
-                    child: const Text('Son antrenmanı düzenle'),
                   ),
               ],
             ),

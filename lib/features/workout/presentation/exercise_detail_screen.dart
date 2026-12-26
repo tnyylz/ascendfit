@@ -19,6 +19,7 @@ import 'package:ascendfit/features/workout/presentation/exercise_guides.dart';
 import 'package:ascendfit/features/workout/presentation/exercise_motion_demo.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ExerciseDetailScreen extends ConsumerWidget {
   const ExerciseDetailScreen({super.key, required this.exerciseId});
@@ -131,52 +132,99 @@ class ExerciseDetailScreen extends ConsumerWidget {
                     children: [
                       ExerciseMotionDemo(exerciseId: exerciseId, height: 156),
                       const SizedBox(height: AppSpacing.sm),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () async {
-                            await ref
-                                .read(excludedExercisesProvider.notifier)
-                                .toggle(exerciseId);
-                            if (setup != null) {
-                              final nextExcluded =
-                                  ref.read(excludedExercisesProvider).value ??
-                                  const <String>{};
-                              final physique =
-                                  PhysiqueGoals.byId(
-                                    setup.training.physiqueId,
-                                  ) ??
-                                  PhysiqueGoals.generalFitness;
-                              final program = generateProgram(
-                                daysPerWeek: setup.training.daysPerWeek,
-                                experience: setup.training.experience,
-                                physique: physique,
-                                equipment: setup.training.equipment,
-                                maxSessionMinutes:
-                                    setup.training.maxSessionMinutes,
-                                excludedExerciseIds: nextExcluded,
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final query =
+                                  '${exerciseDisplayName(exerciseId)} exercise proper form';
+                              final uri = Uri.https(
+                                'www.youtube.com',
+                                '/results',
+                                {'search_query': query},
                               );
+                              final launched = await launchUrl(
+                                uri,
+                                mode: LaunchMode.externalApplication,
+                              );
+                              if (!launched && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'YouTube bağlantısı açılamadı.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: const Icon(
+                              Icons.play_circle_outline_rounded,
+                              size: 18,
+                            ),
+                            label: const Text("YouTube'da Formu İzle"),
+                          ),
+                          TextButton.icon(
+                            onPressed: () async {
                               await ref
-                                  .read(programRepositoryProvider)
-                                  .saveActiveProgram(
-                                    program,
-                                    name: setup.training.physiqueId,
-                                  );
-                              ref.invalidate(activeProgramProvider);
-                            }
-                          },
-                          icon: Icon(
-                            isExcluded
-                                ? Icons.add_circle_outline_rounded
-                                : Icons.block_rounded,
-                            size: 18,
+                                  .read(excludedExercisesProvider.notifier)
+                                  .toggle(exerciseId);
+                              if (setup != null) {
+                                final nextExcluded =
+                                    ref
+                                        .read(excludedExercisesProvider)
+                                        .value ??
+                                    const <String>{};
+                                final physique =
+                                    PhysiqueGoals.byId(
+                                      setup.training.physiqueId,
+                                    ) ??
+                                    PhysiqueGoals.generalFitness;
+                                final program = generateProgram(
+                                  daysPerWeek: setup.training.daysPerWeek,
+                                  experience: setup.training.experience,
+                                  physique: physique,
+                                  equipment: setup.training.equipment,
+                                  maxSessionMinutes:
+                                      setup.training.maxSessionMinutes,
+                                  excludedExerciseIds: nextExcluded,
+                                );
+                                await ref
+                                    .read(programRepositoryProvider)
+                                    .saveActiveProgram(
+                                      program,
+                                      name: setup.training.physiqueId,
+                                    );
+                                ref.invalidate(activeProgramProvider);
+                                await ref.read(activeProgramProvider.future);
+                              }
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    isExcluded
+                                        ? 'Hareket programa geri eklendi ve program güncellendi.'
+                                        : 'Hareket programdan çıkarıldı ve program güncellendi.',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: Icon(
+                              isExcluded
+                                  ? Icons.add_circle_outline_rounded
+                                  : Icons.block_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              isExcluded
+                                  ? 'Hariç tutuldu (Geri al)'
+                                  : 'Programdan hariç tut',
+                            ),
                           ),
-                          label: Text(
-                            isExcluded
-                                ? 'Hariç tutuldu (Geri al)'
-                                : 'Programdan hariç tut',
-                          ),
-                        ),
+                        ],
                       ),
                       if (exercise != null) ...[
                         const SizedBox(height: AppSpacing.md),

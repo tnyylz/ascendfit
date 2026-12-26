@@ -62,6 +62,7 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
     text: '100',
   );
   bool _savingCustom = false;
+  bool _customValuesPerServing = false;
   String? _customError;
 
   @override
@@ -133,14 +134,15 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
     });
 
     try {
+      final scale = _customValuesPerServing ? (100.0 / servingGrams) : 1.0;
       final created = await ref
           .read(customFoodRepositoryProvider)
           .add(
             name: name,
-            kcal100: kcal,
-            protein100: protein,
-            carbs100: carbs,
-            fat100: fat,
+            kcal100: kcal * scale,
+            protein100: protein * scale,
+            carbs100: carbs * scale,
+            fat100: fat * scale,
             servingLabel: '${formatDecimal(servingGrams)} ${AppStrings.gram}',
             servingGrams: servingGrams,
           );
@@ -244,7 +246,12 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: numField(_customKcal100, '100g ${AppStrings.kcal}'),
+                    child: numField(
+                      _customKcal100,
+                      _customValuesPerServing
+                          ? 'Porsiyon ${AppStrings.kcal}'
+                          : '100g ${AppStrings.kcal}',
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -253,6 +260,24 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
                       'Varsayılan Porsiyon',
                       suffix: AppStrings.gram,
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.xs,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Değerler 100g için'),
+                    selected: !_customValuesPerServing,
+                    onSelected: (_) =>
+                        setState(() => _customValuesPerServing = false),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Değerler porsiyon için'),
+                    selected: _customValuesPerServing,
+                    onSelected: (_) =>
+                        setState(() => _customValuesPerServing = true),
                   ),
                 ],
               ),
@@ -668,73 +693,85 @@ class _FoodPickerSheetState extends ConsumerState<_FoodPickerSheet> {
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
-        TextField(
-          controller: _grams,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-          ],
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            labelText: AppStrings.amountLabel,
-            suffixText: AppStrings.gram,
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _grams,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: AppStrings.amountLabel,
+                    suffixText: AppStrings.gram,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    FilterPill(
+                      label: '0.5 × ${food.servingLabel}',
+                      selected: grams == food.servingGrams * 0.5,
+                      onTap: () => _setGrams(food.servingGrams * 0.5),
+                    ),
+                    FilterPill(
+                      label: food.servingLabel,
+                      selected: grams == food.servingGrams,
+                      onTap: () => _setGrams(food.servingGrams),
+                    ),
+                    FilterPill(
+                      label: '1.5 × ${food.servingLabel}',
+                      selected: grams == food.servingGrams * 1.5,
+                      onTap: () => _setGrams(food.servingGrams * 1.5),
+                    ),
+                    FilterPill(
+                      label: '2 × ${food.servingLabel}',
+                      selected: grams == food.servingGrams * 2,
+                      onTap: () => _setGrams(food.servingGrams * 2),
+                    ),
+                    if (food.servingGrams != 100)
+                      FilterPill(
+                        label: '100 ${AppStrings.gram}',
+                        selected: grams == 100,
+                        onTap: () => _setGrams(100),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _Stat(
+                      value: '${(food.kcal100 * factor).round()}',
+                      label: AppStrings.kcal,
+                    ),
+                    _Stat(
+                      value: oneDecimal(food.protein100 * factor),
+                      label: AppStrings.protein,
+                    ),
+                    _Stat(
+                      value: oneDecimal(food.carbs100 * factor),
+                      label: AppStrings.carbs,
+                    ),
+                    _Stat(
+                      value: oneDecimal(food.fat100 * factor),
+                      label: AppStrings.fat,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            FilterPill(
-              label: '0.5 × ${food.servingLabel}',
-              selected: grams == food.servingGrams * 0.5,
-              onTap: () => _setGrams(food.servingGrams * 0.5),
-            ),
-            FilterPill(
-              label: food.servingLabel,
-              selected: grams == food.servingGrams,
-              onTap: () => _setGrams(food.servingGrams),
-            ),
-            FilterPill(
-              label: '1.5 × ${food.servingLabel}',
-              selected: grams == food.servingGrams * 1.5,
-              onTap: () => _setGrams(food.servingGrams * 1.5),
-            ),
-            FilterPill(
-              label: '2 × ${food.servingLabel}',
-              selected: grams == food.servingGrams * 2,
-              onTap: () => _setGrams(food.servingGrams * 2),
-            ),
-            FilterPill(
-              label: '100 ${AppStrings.gram}',
-              selected: grams == 100,
-              onTap: () => _setGrams(100),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _Stat(
-              value: '${(food.kcal100 * factor).round()}',
-              label: AppStrings.kcal,
-            ),
-            _Stat(
-              value: oneDecimal(food.protein100 * factor),
-              label: AppStrings.protein,
-            ),
-            _Stat(
-              value: oneDecimal(food.carbs100 * factor),
-              label: AppStrings.carbs,
-            ),
-            _Stat(
-              value: oneDecimal(food.fat100 * factor),
-              label: AppStrings.fat,
-            ),
-          ],
-        ),
-        const Spacer(),
+        const SizedBox(height: AppSpacing.sm),
         PrimaryButton(
           label: AppStrings.addToMeal,
           onPressed: grams == null

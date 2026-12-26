@@ -43,6 +43,7 @@ dependencies:
   drift: ^2.36.0
   drift_flutter: ^0.3.1
   uuid: ^4.7.0
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -56,6 +57,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.36.0
   build_runner: ^2.17.1
+  flutter_launcher_icons: ^0.9.3
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -67,6 +69,8 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/icon/ascendfit_logo.jpg
   fonts:
     - family: Inter
       fonts:
@@ -108,3 +112,10 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/ascendfit_logo.jpg"
+  min_sdk_android: 21
+  remove_alpha_ios: true

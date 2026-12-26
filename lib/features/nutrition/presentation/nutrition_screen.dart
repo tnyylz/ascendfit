@@ -56,7 +56,7 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
 
   Future<void> _copyYesterdayMeal(MealType meal) async {
     final repo = ref.read(foodLogRepositoryProvider);
-    final yesterday = _day.subtract(const Duration(days: 1));
+    final yesterday = DateTime(_day.year, _day.month, _day.day - 1);
     final prevEntries = await repo.getForDay(yesterday);
     final matching = [
       for (final e in prevEntries)
@@ -128,7 +128,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
         ],
       ),
     );
-    ctrl.dispose();
+    // Wait for dialog exit transition before disposing the controller.
+    Future<void>.delayed(const Duration(milliseconds: 350), ctrl.dispose);
     if (newGrams == null || !mounted) return;
     final factor = newGrams / entry.grams;
     await ref.read(foodLogRepositoryProvider).update(
